@@ -117,6 +117,8 @@ namespace VeterinerKlinigiOtomasyonu
             //
             // btnGiris
             //
+            btnGiris.Appearance.BackColor = DevExpress.LookAndFeel.DXSkinColors.FillColors.Primary;
+            btnGiris.Appearance.Options.UseBackColor = true;
             btnGiris.Location = new System.Drawing.Point(230, 272);
             btnGiris.Name = "btnGiris";
             btnGiris.Size = new System.Drawing.Size(100, 30);
