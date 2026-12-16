@@ -65,6 +65,23 @@ namespace VeterinerKlinigiOtomasyonu.DataAccess
                 e.Property(x => x.KullaniciAdi).HasMaxLength(30).IsRequired();
                 e.Property(x => x.SifreHash).HasMaxLength(256).IsRequired();
                 e.HasIndex(x => x.KullaniciAdi).IsUnique(); // Aynı kullanıcı adı iki kez olamaz
+
+                // İlk yönetici hesabı (seed). Kullanıcı adı: admin  Şifre: Admin123
+                // SifreHash, Business katmanındaki SifreHasher.Hashle("Admin123") ile bir kez
+                // üretilip buraya sabit yazıldı (seed verisi her migration'da aynı kalmalı).
+                // İlk girişten sonra şifreyi değiştirmeniz önerilir.
+                e.HasData(new Personel
+                {
+                    Id = 1,
+                    Ad = "Sistem",
+                    Soyad = "Yöneticisi",
+                    Telefon = "05000000000",
+                    KullaniciAdi = "admin",
+                    SifreHash = "100000.BF/9KGq1iLNq/U4+qfb/NQ==.uOv5jRGgTWLAG648615/8yFvstJaKuoGebSB1sn8DvU=",
+                    Rol = PersonelRolu.Yonetici,
+                    KayitTarihi = new DateTime(2026, 1, 1),
+                    AktifMi = true
+                });
             });
 
             // ---------- Tur ----------

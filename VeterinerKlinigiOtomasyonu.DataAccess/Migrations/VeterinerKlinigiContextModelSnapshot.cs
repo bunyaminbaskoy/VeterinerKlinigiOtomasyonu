@@ -256,6 +256,20 @@ namespace VeterinerKlinigiOtomasyonu.DataAccess.Migrations
                         .IsUnique();
 
                     b.ToTable("Personeller", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Ad = "Sistem",
+                            AktifMi = true,
+                            KayitTarihi = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            KullaniciAdi = "admin",
+                            Rol = 0,
+                            SifreHash = "100000.BF/9KGq1iLNq/U4+qfb/NQ==.uOv5jRGgTWLAG648615/8yFvstJaKuoGebSB1sn8DvU=",
+                            Soyad = "Yöneticisi",
+                            Telefon = "05000000000"
+                        });
                 });
 
             modelBuilder.Entity("VeterinerKlinigiOtomasyonu.Entities.Randevu", b =>

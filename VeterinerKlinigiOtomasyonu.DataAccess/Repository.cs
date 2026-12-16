@@ -45,15 +45,18 @@ namespace VeterinerKlinigiOtomasyonu.DataAccess
             return _dbSet.AsQueryable();
         }
 
+        // Not: Add/Update yerine Entry(...).State kullanıyoruz. Böylece sadece bu kayıt
+        // eklenir/güncellenir; içindeki Tur, Musteri gibi ilişkili nesneler tekrar
+        // kaydedilmeye çalışılmaz. İlişkiler TurId, MusteriId gibi Id alanlarıyla kurulur.
         public void Ekle(T varlik)
         {
-            _dbSet.Add(varlik);
+            _context.Entry(varlik).State = EntityState.Added;
             _context.SaveChanges();
         }
 
         public void Guncelle(T varlik)
         {
-            _dbSet.Update(varlik);
+            _context.Entry(varlik).State = EntityState.Modified;
             _context.SaveChanges();
         }
 
