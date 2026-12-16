@@ -1,3 +1,6 @@
 <Solution>
+  <Project Path="VeterinerKlinigiOtomasyonu.Business/VeterinerKlinigiOtomasyonu.Business.csproj" />
+  <Project Path="VeterinerKlinigiOtomasyonu.DataAccess/VeterinerKlinigiOtomasyonu.DataAccess.csproj" />
+  <Project Path="VeterinerKlinigiOtomasyonu.Entities/VeterinerKlinigiOtomasyonu.Entities.csproj" />
   <Project Path="VeterinerKlinigiOtomasyonu/VeterinerKlinigiOtomasyonu.csproj" />
 </Solution>
