@@ -1,70 +1,92 @@
 using System.ComponentModel;
-using DevExpress.Utils;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using DevExpress.Utils.Svg;
-using DevExpress.LookAndFeel;
-using DevExpress.XtraEditors;
 
 namespace VeterinerKlinigiOtomasyonu
 {
     /// <summary>
-    /// Ana sayfadaki sayı kartı (örn. "Bugünkü randevu: 5").
-    /// Tek bir sınıf yazıp farklı başlık/ikon/renkle defalarca kullanıyoruz (yeniden kullanılabilirlik).
-    /// PanelControl'den türediği için kalıtım örneğidir: panelin bütün özelliklerini devralır.
+    /// Ana sayfadaki renkli sayı kartı (örn. "Bugünkü randevu: 5").
+    /// Kendini çizen özel kontrol: Control'den türer, OnPaint'i override eder.
+    /// Tek sınıf yazıp farklı başlık/ikon/renkle dört kez kullanıyoruz (yeniden kullanılabilirlik).
     /// </summary>
-    public class IstatistikKarti : PanelControl
+    public class IstatistikKarti : Control
     {
-        private readonly LabelControl _lblBaslik;
-        private readonly LabelControl _lblDeger;
-        private readonly LabelControl _lblIkon;
+        private readonly string _baslik;
+        private readonly string _aciklama;
+        private readonly Color _renk;
+        private readonly Image _ikon;
+        private string _deger = "–";
 
         /// <summary>Kartta gösterilen sayı. Dışarıdan sadece bu property ile değiştirilir (kapsülleme).</summary>
-        // Tasarımcıya: bu değer çalışma anında doldurulur, Designer dosyasına yazma.
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string Deger
         {
-            get => _lblDeger.Text;
-            set => _lblDeger.Text = value;
+            get => _deger;
+            set { _deger = value; Invalidate(); }
         }
 
-        public IstatistikKarti(string baslik, SvgImage ikon, Color vurguRengi)
+        public IstatistikKarti(string baslik, string aciklama, SvgImage ikon, Color renk)
         {
-            Margin = new Padding(8);
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
+            Margin = new Padding(this.Olcekle(8));
             Dock = DockStyle.Fill;
 
-            _lblIkon = new LabelControl
-            {
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Size = new Size(40, 40),
-                ImageAlignToText = ImageAlignToText.None,
-            };
-            _lblIkon.ImageOptions.SvgImage = ikon;
-            _lblIkon.ImageOptions.SvgImageSize = new Size(36, 36);
-
-            _lblBaslik = new LabelControl
-            {
-                Text = baslik,
-                Location = new Point(20, 18),
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Height = 20,
-            };
-            _lblBaslik.Appearance.Font = new Font("Segoe UI", 10F);
-            _lblBaslik.Appearance.ForeColor = DXSkinColors.ForeColors.DisabledText;
-            _lblBaslik.Appearance.TextOptions.Trimming = Trimming.EllipsisCharacter;
-
-            _lblDeger = new LabelControl { Text = "–", Location = new Point(18, 42) };
-            _lblDeger.Appearance.Font = new Font("Segoe UI Semibold", 26F);
-            _lblDeger.Appearance.ForeColor = vurguRengi;
-
-            Controls.AddRange(new Control[] { _lblIkon, _lblBaslik, _lblDeger });
-            Resize += (_, _) => YerlesimiGuncelle();
+            _baslik = baslik;
+            _aciklama = aciklama;
+            _renk = renk;
+            _ikon = Cizim.IkonuBoya(ikon, this.Olcekle(26), Color.White);
         }
 
-        /// <summary>Kart boyutu değişince ikon sağ üstte kalsın, başlık ikonun altına taşmasın.</summary>
-        private void YerlesimiGuncelle()
+        protected override void OnPaint(PaintEventArgs e)
         {
-            _lblIkon.Location = new Point(Width - _lblIkon.Width - 16, 16);
-            _lblBaslik.Width = Math.Max(40, _lblIkon.Left - _lblBaslik.Left - 8);
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+
+            var kart = new Rectangle(0, 0, Width - 1, Height - 1);
+            int yaricap = this.Olcekle(14);
+
+            // Hafif çapraz renk geçişli (gradient) arka plan
+            using (var firca = new LinearGradientBrush(kart, _renk, ControlPaint.Dark(_renk, 0.12f), 35f))
+                g.YuvarlakDoldur(firca, kart, yaricap);
+
+            // Sağ üstte yarı saydam daire içinde beyaz ikon
+            int daire = this.Olcekle(48);
+            var ikonAlani = new Rectangle(Width - daire - this.Olcekle(18), this.Olcekle(18), daire, daire);
+            using (var firca = new SolidBrush(Color.FromArgb(45, Color.White)))
+                g.FillEllipse(firca, ikonAlani);
+            g.DrawImage(_ikon, ikonAlani.X + (daire - _ikon.Width) / 2, ikonAlani.Y + (daire - _ikon.Height) / 2);
+
+            // Dekoratif büyük yarı saydam daire (sağ altta)
+            int buyuk = this.Olcekle(120);
+            using (var firca = new SolidBrush(Color.FromArgb(18, Color.White)))
+            using (var yol = Cizim.YuvarlakDikdortgen(kart, yaricap))
+            {
+                g.SetClip(yol);
+                g.FillEllipse(firca, Width - buyuk / 2 - this.Olcekle(10), Height - buyuk / 2, buyuk, buyuk);
+                g.ResetClip();
+            }
+
+            int x = this.Olcekle(20);
+            using var baslikFontu = new Font("Segoe UI Semibold", 10F);
+            using var degerFontu = new Font("Segoe UI Semibold", 26F);
+            using var aciklamaFontu = new Font("Segoe UI", 8.5F);
+            using var beyaz = new SolidBrush(Color.White);
+            using var soluk = new SolidBrush(Color.FromArgb(205, Color.White));
+
+            g.DrawString(_baslik, baslikFontu, soluk, x, this.Olcekle(18));
+            g.DrawString(_deger, degerFontu, beyaz, x - this.Olcekle(3), this.Olcekle(40));
+            g.DrawString(_aciklama, aciklamaFontu, soluk, x, Height - this.Olcekle(30));
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _ikon.Dispose();
+            base.Dispose(disposing);
         }
     }
 }

@@ -23,6 +23,7 @@ namespace VeterinerKlinigiOtomasyonu
         public static SvgImage Turler => Getir("business%20objects/bo_category.svg");
         public static SvgImage Kullanici => Getir("icon%20builder/actions_user.svg");
         public static SvgImage SifreDegistir => Getir("xaf/action_security_changepassword.svg");
+        public static SvgImage Kilit => Getir("icon%20builder/security_lock.svg");
         public static SvgImage OturumuKapat => Getir("xaf/action_exit.svg");
         public static SvgImage KoyuTema => Getir("icon%20builder/weather_moon.svg");
         public static SvgImage AcikTema => Getir("icon%20builder/weather_sunny.svg");

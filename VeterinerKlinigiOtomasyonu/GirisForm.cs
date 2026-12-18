@@ -5,7 +5,7 @@ using VeterinerKlinigiOtomasyonu.Entities;
 namespace VeterinerKlinigiOtomasyonu
 {
     /// <summary>
-    /// Uygulama açılınca ilk gelen giriş ekranı.
+    /// Uygulama açılınca ilk gelen giriş ekranı (çerçevesiz, gölgeli modern pencere).
     /// Giriş başarılı olursa DialogResult.OK ile kapanır, Program.cs ana formu açar.
     /// </summary>
     public partial class GirisForm : XtraForm
@@ -13,9 +13,19 @@ namespace VeterinerKlinigiOtomasyonu
         // Form, veritabanına doğrudan değil Business katmanındaki servis üzerinden erişir.
         private readonly PersonelServisi _personelServisi = new PersonelServisi();
 
+        // Çerçevesiz pencereyi fareyle sürüklemek için başlangıç noktası
+        private Point _surukleBaslangic;
+
         public GirisForm()
         {
             InitializeComponent();
+            IconOptions.SvgImage = Ikonlar.Hayvanlar;
+
+            // Kutuların içinde solda küçük ikonlar
+            txtKullaniciAdi.Properties.ContextImageOptions.SvgImage = Ikonlar.Kullanici;
+            txtKullaniciAdi.Properties.ContextImageOptions.SvgImageSize = new Size(18, 18);
+            txtSifre.Properties.ContextImageOptions.SvgImage = Ikonlar.Kilit;
+            txtSifre.Properties.ContextImageOptions.SvgImageSize = new Size(18, 18);
         }
 
         private void GirisForm_Shown(object sender, EventArgs e)
@@ -60,7 +70,7 @@ namespace VeterinerKlinigiOtomasyonu
             }
         }
 
-        private void btnCikis_Click(object sender, EventArgs e)
+        private void btnKapat_Click(object sender, EventArgs e)
         {
             DialogResult = DialogResult.Cancel;
         }
@@ -79,6 +89,20 @@ namespace VeterinerKlinigiOtomasyonu
         private void HataGizle()
         {
             lblHata.Visible = false;
+        }
+
+        // ---------- Çerçevesiz pencereyi sürükleme ----------
+
+        private void Surukle_MouseDown(object? sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+                _surukleBaslangic = e.Location;
+        }
+
+        private void Surukle_MouseMove(object? sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+                Location = new Point(Left + e.X - _surukleBaslangic.X, Top + e.Y - _surukleBaslangic.Y);
         }
     }
 }

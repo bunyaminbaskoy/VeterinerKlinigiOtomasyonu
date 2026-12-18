@@ -12,7 +12,7 @@ namespace VeterinerKlinigiOtomasyonu
 {
     /// <summary>
     /// Girişten sonra ilk görünen özet ekran (dashboard):
-    /// selamlama, sayı kartları, bugünkü randevular ve yaklaşan aşılar.
+    /// selamlama, renkli sayı kartları, bugünkü randevular ve yaklaşan aşılar.
     /// </summary>
     public class AnaSayfa : BaseSayfa
     {
@@ -32,29 +32,34 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly IstatistikKarti _kartAsi;
         private readonly GridControl _gridRandevular;
         private readonly GridControl _gridAsilar;
+        private readonly KartPanel _panelRandevular;
+        private readonly KartPanel _panelAsilar;
 
         public override string Baslik => "Ana Sayfa";
 
         public AnaSayfa()
         {
-            Padding = new Padding(24, 16, 24, 24);
+            Padding = new Padding(this.Olcekle(28), this.Olcekle(20), this.Olcekle(28), this.Olcekle(24));
 
-            _lblSelam = new LabelControl();
+            _lblSelam = new LabelControl { Margin = new Padding(this.Olcekle(8), 0, 0, 0) };
             _lblSelam.Appearance.Font = new Font("Segoe UI Semibold", 22F);
 
-            _lblTarih = new LabelControl();
-            _lblTarih.Appearance.Font = new Font("Segoe UI", 11F);
+            _lblTarih = new LabelControl { Margin = new Padding(this.Olcekle(10), 0, 0, this.Olcekle(16)) };
+            _lblTarih.Appearance.Font = new Font("Segoe UI", 10.5F);
             _lblTarih.Appearance.ForeColor = DXSkinColors.ForeColors.DisabledText;
-            _lblTarih.Margin = new Padding(3, 0, 3, 12);
 
             // Aynı sınıftan, farklı başlık/ikon/renkle dört kart.
-            _kartRandevu = new IstatistikKarti("Bugünkü randevu", Ikonlar.Bugun, DXSkinColors.FillColors.Primary);
-            _kartMusteri = new IstatistikKarti("Müşteri", Ikonlar.Musteriler, DXSkinColors.FillColors.Success);
-            _kartHayvan = new IstatistikKarti("Hayvan", Ikonlar.Hayvanlar, DXSkinColors.FillColors.Question);
-            _kartAsi = new IstatistikKarti($"Yaklaşan aşı ({YaklasanAsiGunSayisi} gün)", Ikonlar.Asilar, DXSkinColors.FillColors.Warning);
+            _kartRandevu = new IstatistikKarti("Bugünkü Randevular", "Bekleyen randevu sayısı", Ikonlar.Bugun, Renkler.KartTurkuaz);
+            _kartMusteri = new IstatistikKarti("Müşteriler", "Kayıtlı hayvan sahibi", Ikonlar.Musteriler, Renkler.KartMavi);
+            _kartHayvan = new IstatistikKarti("Hayvanlar", "Kayıtlı hasta", Ikonlar.Hayvanlar, Renkler.KartMor);
+            _kartAsi = new IstatistikKarti("Yaklaşan Aşılar", $"Önümüzdeki {YaklasanAsiGunSayisi} gün", Ikonlar.Asilar, Renkler.KartTuruncu);
 
             _gridRandevular = ListeOlustur("Bugün için randevu bulunmuyor.");
             _gridAsilar = ListeOlustur($"Önümüzdeki {YaklasanAsiGunSayisi} günde aşısı gelen hayvan yok.");
+            ((GridView)_gridRandevular.MainView).RowCellStyle += RandevuDurumRengi;
+
+            _panelRandevular = new KartPanel("Bugünkü Randevular", _gridRandevular);
+            _panelAsilar = new KartPanel("Yaklaşan Aşılar", _gridAsilar);
 
             // Yerleşim: DevExpress TablePanel ile satır/sütun düzeni.
             var tablo = new TablePanel { Dock = DockStyle.Fill };
@@ -67,21 +72,16 @@ namespace VeterinerKlinigiOtomasyonu
             });
             tablo.Rows.AddRange(new[]
             {
-                new TablePanelRow(TablePanelEntityStyle.AutoSize, 0F),   // selam
-                new TablePanelRow(TablePanelEntityStyle.AutoSize, 0F),   // tarih
-                new TablePanelRow(TablePanelEntityStyle.Absolute, 120F), // kartlar
-                new TablePanelRow(TablePanelEntityStyle.AutoSize, 0F),   // liste başlıkları
-                new TablePanelRow(TablePanelEntityStyle.Relative, 1F),   // listeler
+                new TablePanelRow(TablePanelEntityStyle.AutoSize, 0F),                 // selam
+                new TablePanelRow(TablePanelEntityStyle.AutoSize, 0F),                 // tarih
+                new TablePanelRow(TablePanelEntityStyle.Absolute, this.Olcekle(150)),  // kartlar
+                new TablePanelRow(TablePanelEntityStyle.Relative, 1F),                 // listeler
             });
 
             tablo.Controls.AddRange(new Control[]
             {
-                _lblSelam, _lblTarih, _kartRandevu, _kartMusteri, _kartHayvan, _kartAsi, _gridRandevular, _gridAsilar
+                _lblSelam, _lblTarih, _kartRandevu, _kartMusteri, _kartHayvan, _kartAsi, _panelRandevular, _panelAsilar
             });
-            var lblRandevuBaslik = BolumBasligi("Bugünkü Randevular");
-            var lblAsiBaslik = BolumBasligi("Yaklaşan Aşılar");
-            tablo.Controls.Add(lblRandevuBaslik);
-            tablo.Controls.Add(lblAsiBaslik);
 
             tablo.SetCell(_lblSelam, 0, 0); tablo.SetColumnSpan(_lblSelam, 4);
             tablo.SetCell(_lblTarih, 1, 0); tablo.SetColumnSpan(_lblTarih, 4);
@@ -89,10 +89,8 @@ namespace VeterinerKlinigiOtomasyonu
             tablo.SetCell(_kartMusteri, 2, 1);
             tablo.SetCell(_kartHayvan, 2, 2);
             tablo.SetCell(_kartAsi, 2, 3);
-            tablo.SetCell(lblRandevuBaslik, 3, 0); tablo.SetColumnSpan(lblRandevuBaslik, 2);
-            tablo.SetCell(lblAsiBaslik, 3, 2); tablo.SetColumnSpan(lblAsiBaslik, 2);
-            tablo.SetCell(_gridRandevular, 4, 0); tablo.SetColumnSpan(_gridRandevular, 2);
-            tablo.SetCell(_gridAsilar, 4, 2); tablo.SetColumnSpan(_gridAsilar, 2);
+            tablo.SetCell(_panelRandevular, 3, 0); tablo.SetColumnSpan(_panelRandevular, 2);
+            tablo.SetCell(_panelAsilar, 3, 2); tablo.SetColumnSpan(_panelAsilar, 2);
 
             Controls.Add(tablo);
         }
@@ -101,7 +99,7 @@ namespace VeterinerKlinigiOtomasyonu
         public override void Yenile()
         {
             _lblSelam.Text = $"{Selamlama()}, {Oturum.AktifPersonel?.Ad}";
-            _lblTarih.Text = DateTime.Today.ToString("d MMMM yyyy, dddd");
+            _lblTarih.Text = DateTime.Today.ToString("d MMMM yyyy, dddd") + "  ·  Kliniğinizin bugünkü özeti";
 
             try
             {
@@ -134,6 +132,9 @@ namespace VeterinerKlinigiOtomasyonu
                 // Anonim tipte "ş" kullanmadığımız için sütun başlığını elle düzeltiyoruz.
                 var asiSutunu = ((GridView)_gridAsilar.MainView).Columns["Asi"];
                 if (asiSutunu != null) asiSutunu.Caption = "Aşı";
+
+                _panelRandevular.Aciklama = $"{bugunkuler.Count} randevu";
+                _panelAsilar.Aciklama = $"{yaklasanAsilar.Count} aşı";
             }
             catch (Exception ex)
             {
@@ -150,20 +151,31 @@ namespace VeterinerKlinigiOtomasyonu
             return "İyi akşamlar";
         }
 
-        private static LabelControl BolumBasligi(string metin)
+        /// <summary>Randevu durumunu renkli göster: Bekliyor turuncu, Tamamlandı yeşil, İptal kırmızı.</summary>
+        private static void RandevuDurumRengi(object sender, RowCellStyleEventArgs e)
         {
-            var lbl = new LabelControl { Text = metin, Margin = new Padding(8, 20, 8, 4) };
-            lbl.Appearance.Font = new Font("Segoe UI Semibold", 13F);
-            return lbl;
+            if (e.Column.FieldName != "Durum") return;
+
+            string? durum = e.CellValue as string;
+            e.Appearance.Font = new Font("Segoe UI Semibold", 9.5F);
+            e.Appearance.ForeColor = durum switch
+            {
+                "Bekliyor" => Renkler.Uyari,
+                "Tamamlandı" => Renkler.Basarili,
+                "İptal edildi" => Renkler.Hata,
+                _ => e.Appearance.ForeColor,
+            };
         }
 
-        /// <summary>Sade, modern görünümlü salt okunur bir liste (GridControl) oluşturur.</summary>
-        private static GridControl ListeOlustur(string bosMesaj)
+        /// <summary>Kenarlıksız, sade, salt okunur bir liste (GridControl) oluşturur.</summary>
+        private GridControl ListeOlustur(string bosMesaj)
         {
-            var grid = new GridControl { Margin = new Padding(8), Dock = DockStyle.Fill };
+            var grid = new GridControl();
             var view = new GridView(grid);
             grid.MainView = view;
+            grid.LookAndFeel.UseDefaultLookAndFeel = true;
 
+            view.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
             view.OptionsBehavior.Editable = false;
             view.OptionsView.ShowGroupPanel = false;
             view.OptionsView.ShowIndicator = false;
@@ -172,14 +184,17 @@ namespace VeterinerKlinigiOtomasyonu
             view.OptionsCustomization.AllowGroup = false;
             view.OptionsSelection.EnableAppearanceFocusedCell = false;
             view.FocusRectStyle = DrawFocusRectStyle.None;
-            view.RowHeight = 36;
-            view.ColumnPanelRowHeight = 34;
+            view.RowHeight = this.Olcekle(40);
+            view.ColumnPanelRowHeight = this.Olcekle(34);
+            view.Appearance.HeaderPanel.Font = new Font("Segoe UI Semibold", 9F);
+            view.Appearance.HeaderPanel.ForeColor = DXSkinColors.ForeColors.DisabledText;
+            view.Appearance.Row.Font = new Font("Segoe UI", 9.75F);
 
             // Liste boşken ortaya bilgilendirme yazısı çiz.
             view.CustomDrawEmptyForeground += (sender, e) =>
             {
                 if (view.RowCount > 0) return;
-                e.Appearance.Font = new Font("Segoe UI", 10.5F);
+                e.Appearance.Font = new Font("Segoe UI", 10F);
                 e.Appearance.ForeColor = DXSkinColors.ForeColors.DisabledText;
                 e.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
                 e.Appearance.TextOptions.VAlignment = VertAlignment.Center;

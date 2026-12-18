@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 
 namespace VeterinerKlinigiOtomasyonu
@@ -23,9 +22,9 @@ namespace VeterinerKlinigiOtomasyonu
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
 
-            // Modern görünüm: Windows 11 tarzı WXI teması ve Segoe UI yazı tipi.
-            WindowsFormsSettings.DefaultFont = new Font("Segoe UI", 9F);
-            UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI, "Clearness");
+            // Modern görünüm: Windows 11 tarzı WXI teması, turkuaz klinik paleti ve Segoe UI yazı tipi.
+            WindowsFormsSettings.DefaultFont = new Font("Segoe UI", 9.75F);
+            Tema.Hazirla();
 
             // Oturum döngüsü: "Oturumu Kapat" denirse giriş ekranı tekrar açılır.
             // Kullanıcı giriş ekranında "Çıkış" derse veya ana formu normal kapatırsa uygulama biter.
