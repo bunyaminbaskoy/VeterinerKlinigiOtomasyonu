@@ -52,6 +52,18 @@ namespace VeterinerKlinigiOtomasyonu.Business
                 .ToList();
         }
 
+        /// <summary>Türlere göre hasta sayıları, en kalabalık tür başta (ana sayfadaki halka grafik için).</summary>
+        public List<TurAdedi> TurDagilimi()
+        {
+            using var context = ContextOlustur();
+            return IliskileriyleSorgu(context)
+                .GroupBy(h => h.Tur.Ad)
+                .Select(g => new TurAdedi(g.Key, g.Count()))
+                .ToList()
+                .OrderByDescending(t => t.Adet)
+                .ToList();
+        }
+
         // private: sadece bu sınıfın içinde kullanılan yardımcı sorgu.
         private static IQueryable<Hayvan> IliskileriyleSorgu(VeterinerKlinigiContext context)
         {

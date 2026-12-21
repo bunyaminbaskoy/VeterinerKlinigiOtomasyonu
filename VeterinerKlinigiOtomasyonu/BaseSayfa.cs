@@ -22,6 +22,14 @@ namespace VeterinerKlinigiOtomasyonu
         {
         }
 
+        /// <summary>
+        /// Sayfa ekranda tamamen göründüğünde (geçiş animasyonu bittikten sonra) çağrılır.
+        /// Kendi animasyonlarını başlatmak isteyen sayfa (örn. Ana Sayfa'daki grafikler) bunu override eder.
+        /// </summary>
+        public virtual void GorunurOldu()
+        {
+        }
+
         public BaseSayfa()
         {
             Dock = DockStyle.Fill;

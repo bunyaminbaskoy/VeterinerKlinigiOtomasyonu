@@ -67,6 +67,29 @@ namespace VeterinerKlinigiOtomasyonu.Business
                 .Sum(m => (decimal?)m.Ucret) ?? 0m;
         }
 
+        /// <summary>
+        /// Son "aySayisi" ayın (bu ay dahil) aylık gelirleri. Hiç muayene olmayan ay da 0 ile listede yer alır,
+        /// böylece grafikte boşluk oluşmaz.
+        /// </summary>
+        public List<AylikTutar> AylikGelir(int aySayisi)
+        {
+            var buAy = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            DateTime baslangic = buAy.AddMonths(-(aySayisi - 1));
+
+            using var context = ContextOlustur();
+            var muayeneler = new Repository<Muayene>(context).Sorgu()
+                .Where(m => m.AktifMi && m.Tarih >= baslangic)
+                .Select(m => new { m.Tarih, m.Ucret })
+                .ToList();
+
+            return Enumerable.Range(0, aySayisi)
+                .Select(i => baslangic.AddMonths(i))
+                .Select(ay => new AylikTutar(ay, muayeneler
+                    .Where(m => m.Tarih.Year == ay.Year && m.Tarih.Month == ay.Month)
+                    .Sum(m => m.Ucret)))
+                .ToList();
+        }
+
         private static IQueryable<Muayene> IliskileriyleSorgu(VeterinerKlinigiContext context)
         {
             return new Repository<Muayene>(context).Sorgu()

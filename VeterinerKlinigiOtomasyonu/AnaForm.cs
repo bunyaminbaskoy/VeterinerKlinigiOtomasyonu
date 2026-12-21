@@ -1,288 +1,218 @@
-﻿using DevExpress.XtraBars;
-
+﻿using DevExpress.Utils.Animation;
+using DevExpress.Utils.Svg;
+using DevExpress.XtraBars;
 using DevExpress.XtraBars.FluentDesignSystem;
-
 using DevExpress.XtraEditors;
 
-
-
 namespace VeterinerKlinigiOtomasyonu
-
 {
-
     /// <summary>
-
     /// Girişten sonra açılan ana pencere.
-
     /// - Solda koyu turkuaz menü (YanMenu, kendi çizdiğimiz kontrol)
-
     /// - Sağda sayfaların gösterildiği alan (FluentDesignFormContainer)
-
     /// - Üstte başlık çubuğu ve açık/koyu tema düğmesi
-
+    /// Sayfa değiştirirken DevExpress TransitionManager ile kayarak geçiş animasyonu yapılır.
     /// </summary>
-
     public partial class AnaForm : FluentDesignForm
-
     {
-
         /// <summary>
-
         /// Açılmış sayfaları saklar. Aynı sayfa ikinci kez açılınca yeniden oluşturulmaz,
-
         /// mevcut olan gösterilir. Anahtar: sayfa adı, değer: sayfa nesnesi.
-
         /// </summary>
-
         private readonly Dictionary<string, BaseSayfa> _sayfalar = new();
 
+        /// <summary>Sayfa anahtarından o sayfayı açan metoda (örn. "Randevular" → randevu sayfasını aç).</summary>
+        private readonly Dictionary<string, Action> _sayfaAcicilar = new();
 
+        /// <summary>Sayfalar arası geçiş animasyonunu yöneten DevExpress bileşeni.</summary>
+        private readonly TransitionManager _gecisYoneticisi = new();
 
-        private MenuButonu _anaSayfaOgesi = null!;
-
-
+        private BaseSayfa? _gorunenSayfa;
+        private bool _formGorundu;
 
         /// <summary>
-
         /// Kullanıcı "Oturumu Kapat" dediyse true olur.
-
         /// Program.cs buna bakıp giriş ekranını tekrar açar.
-
         /// </summary>
-
         public bool OturumKapatildi { get; private set; }
 
-
-
         public AnaForm()
-
         {
-
             InitializeComponent();
-
+            components?.Add(_gecisYoneticisi);   // form kapanınca birlikte temizlensin
             IconOptions.SvgImage = Ikonlar.Hayvanlar;
-
             MenuyuOlustur();
-
+            GecisAnimasyonunuHazirla();
+            Shown += AnaForm_Shown;
         }
-
-
 
         private void AnaForm_Load(object sender, EventArgs e)
-
         {
-
             var personel = Oturum.AktifPersonel;
-
             if (personel != null)
-
             {
-
                 yanMenu.AdSoyad = personel.AdSoyad;
-
                 yanMenu.Rol = Metinler.Rol(personel.Rol);
-
             }
-
-
 
             TemaDugmesiniGuncelle();
-
-            SayfaAc(_anaSayfaOgesi, "AnaSayfa", () => new AnaSayfa());
-
+            SayfayaGit("AnaSayfa");
         }
 
+        /// <summary>Pencere ekranda ilk kez göründüğünde: ana sayfa animasyonları ve hoş geldin bildirimi.</summary>
+        private void AnaForm_Shown(object? sender, EventArgs e)
+        {
+            _formGorundu = true;
+            _gorunenSayfa?.GorunurOldu();
 
+            if (_sayfalar.TryGetValue("AnaSayfa", out BaseSayfa? sayfa) && sayfa is AnaSayfa anaSayfa)
+            {
+                // Bildirim, sayfa animasyonları biraz ilerledikten sonra gelsin.
+                var gecikme = new System.Windows.Forms.Timer { Interval = 700 };
+                gecikme.Tick += (_, _) =>
+                {
+                    gecikme.Dispose();
+                    Bildirim.Goster(this, $"Hoş geldiniz, {Oturum.AktifPersonel?.Ad}!", anaSayfa.GunlukOzet);
+                };
+                gecikme.Start();
+            }
+        }
+
+        // ---------------- Menü ----------------
 
         /// <summary>Menü öğelerini ekler. Her öğe, tıklanınca hangi sayfanın açılacağını bilir.</summary>
-
         private void MenuyuOlustur()
-
         {
-
-            // Not: Değişkeni önce tanımlayıp sonra atıyoruz, çünkü tıklanınca çalışacak
-
-            // lambda (=> ...) içinde öğenin kendisine (menü seçimi için) ihtiyaç var.
-
             yanMenu.BolumEkle("Genel");
-
-            _anaSayfaOgesi = yanMenu.OgeEkle("Ana Sayfa", Ikonlar.AnaSayfa,
-
-                () => SayfaAc(_anaSayfaOgesi, "AnaSayfa", () => new AnaSayfa()));
-
-
+            MenuOgesi("Ana Sayfa", Ikonlar.AnaSayfa, "AnaSayfa", () => new AnaSayfa());
 
             yanMenu.BolumEkle("Klinik");
-
-            MenuButonu musteriler = null!, hayvanlar = null!, randevular = null!, muayeneler = null!, asilar = null!;
-
-            musteriler = yanMenu.OgeEkle("Müşteriler", Ikonlar.Musteriler,
-
-                () => SayfaAc(musteriler, "Musteriler", () => new MusteriSayfasi()));
-
-            hayvanlar = yanMenu.OgeEkle("Hayvanlar", Ikonlar.Hayvanlar,
-
-                () => SayfaAc(hayvanlar, "Hayvanlar", () => new HayvanSayfasi()));
-
-            randevular = yanMenu.OgeEkle("Randevular", Ikonlar.Randevular,
-
-                () => SayfaAc(randevular, "Randevular", () => new RandevuSayfasi()));
-
-            muayeneler = yanMenu.OgeEkle("Muayeneler", Ikonlar.Muayeneler,
-
-                () => SayfaAc(muayeneler, "Muayeneler", () => new MuayeneSayfasi()));
-
-            asilar = yanMenu.OgeEkle("Aşılar", Ikonlar.Asilar,
-
-                () => SayfaAc(asilar, "Asilar", () => new AsiSayfasi()));
-
-
+            MenuOgesi("Müşteriler", Ikonlar.Musteriler, "Musteriler", () => new MusteriSayfasi());
+            MenuOgesi("Hayvanlar", Ikonlar.Hayvanlar, "Hayvanlar", () => new HayvanSayfasi());
+            MenuOgesi("Randevular", Ikonlar.Randevular, "Randevular", () => new RandevuSayfasi());
+            MenuOgesi("Muayeneler", Ikonlar.Muayeneler, "Muayeneler", () => new MuayeneSayfasi());
+            MenuOgesi("Aşılar", Ikonlar.Asilar, "Asilar", () => new AsiSayfasi());
 
             yanMenu.BolumEkle("Analiz");
-
-            MenuButonu raporlar = null!;
-
-            raporlar = yanMenu.OgeEkle("Raporlar", Ikonlar.Raporlar,
-
-                () => SayfaAc(raporlar, "Raporlar", () => new RaporSayfasi()));
-
-
+            MenuOgesi("Raporlar", Ikonlar.Raporlar, "Raporlar", () => new RaporSayfasi());
 
             // Role göre menü: Yönetim bölümünü sadece yönetici görür.
-
             if (Oturum.YoneticiMi)
-
             {
-
                 yanMenu.BolumEkle("Yönetim");
-
-                MenuButonu personeller = null!, turler = null!;
-
-                personeller = yanMenu.OgeEkle("Personeller", Ikonlar.Personeller,
-
-                    () => SayfaAc(personeller, "Personeller", () => new PersonelSayfasi()));
-
-                turler = yanMenu.OgeEkle("Hayvan Türleri", Ikonlar.Turler,
-
-                    () => SayfaAc(turler, "Turler", () => new TurSayfasi()));
-
+                MenuOgesi("Personeller", Ikonlar.Personeller, "Personeller", () => new PersonelSayfasi());
+                MenuOgesi("Hayvan Türleri", Ikonlar.Turler, "Turler", () => new TurSayfasi());
             }
-
-
 
             yanMenu.ProfilDugmesiEkle(Ikonlar.SifreDegistir, "Şifre Değiştir", SifreDegistir);
-
             yanMenu.ProfilDugmesiEkle(Ikonlar.OturumuKapat, "Oturumu Kapat", OturumuKapat);
-
         }
-
-
 
         /// <summary>
-
-        /// Sayfa gösterme altyapısı. Sayfa daha önce açılmadıysa "olustur" ile oluşturulur
-
-        /// (Func&lt;BaseSayfa&gt; = sayfayı oluşturan küçük bir fonksiyon), açıldıysa sözlükten alınır.
-
-        /// Sayfa hangi tipte olursa olsun BaseSayfa olarak ele alınır (polimorfizm).
-
+        /// Menüye bir öğe ekler ve sayfayı anahtarıyla kaydeder.
+        /// Func&lt;BaseSayfa&gt;: sayfayı oluşturan küçük fonksiyon; sayfa ilk açıldığında bir kez çalışır.
         /// </summary>
-
-        private void SayfaAc(MenuButonu menuOgesi, string anahtar, Func<BaseSayfa> olustur)
-
+        private void MenuOgesi(string metin, SvgImage ikon, string anahtar, Func<BaseSayfa> olustur)
         {
+            // Değişkeni önce tanımlayıp sonra atıyoruz, çünkü lambda içinde öğenin kendisi gerekiyor.
+            MenuButonu oge = null!;
+            Action ac = () => SayfaAc(oge, anahtar, olustur);
+            oge = yanMenu.OgeEkle(metin, ikon, ac);
+            _sayfaAcicilar[anahtar] = ac;
+        }
 
-            if (!_sayfalar.TryGetValue(anahtar, out BaseSayfa? sayfa))
+        /// <summary>Anahtarı verilen sayfayı açar (örn. ana sayfadaki kartlara tıklanınca).</summary>
+        public void SayfayaGit(string anahtar)
+        {
+            if (_sayfaAcicilar.TryGetValue(anahtar, out Action? ac))
+                ac();
+        }
 
+        // ---------------- Sayfa gösterme ve geçiş animasyonu ----------------
+
+        private void GecisAnimasyonunuHazirla()
+        {
+            // Yeni sayfa sağdan kayarken eski sayfa solarak kaybolur.
+            var kaymaSolma = new SlideFadeTransition();
+            kaymaSolma.Parameters.EffectOptions = PushEffectOptions.FromRight;
+            kaymaSolma.Parameters.FrameCount = 400;
+
+            _gecisYoneticisi.Transitions.Add(new Transition
             {
+                Control = fluentDesignFormContainer,
+                TransitionType = kaymaSolma,
+            });
+            _gecisYoneticisi.AfterTransitionEnds += (_, _) => BeginInvoke(() => _gorunenSayfa?.GorunurOldu());
+        }
 
+        /// <summary>
+        /// Sayfa gösterme altyapısı. Sayfa daha önce açılmadıysa "olustur" ile oluşturulur, açıldıysa sözlükten alınır.
+        /// Sayfa hangi tipte olursa olsun BaseSayfa olarak ele alınır (polimorfizm).
+        /// </summary>
+        private void SayfaAc(MenuButonu menuOgesi, string anahtar, Func<BaseSayfa> olustur)
+        {
+            if (!_sayfalar.TryGetValue(anahtar, out BaseSayfa? sayfa))
+            {
                 sayfa = olustur();
-
                 _sayfalar.Add(anahtar, sayfa);
-
                 fluentDesignFormContainer.Controls.Add(sayfa);
-
             }
 
+            // Pencere henüz görünmüyorsa veya aynı sayfaya tıklandıysa animasyon yapma.
+            bool animasyonlu = _formGorundu && sayfa != _gorunenSayfa && !_gecisYoneticisi.IsTransition;
+            if (animasyonlu)
+                _gecisYoneticisi.StartTransition(fluentDesignFormContainer);
 
-
-            sayfa.BringToFront();
-
-            sayfa.Yenile();               // Her sayfa kendi Yenile'sini çalıştırır (override).
-
-            yanMenu.Sec(menuOgesi);
-
-            Text = $"{sayfa.Baslik} · VetKlinik";
-
+            try
+            {
+                sayfa.BringToFront();
+                sayfa.Yenile();               // Her sayfa kendi Yenile'sini çalıştırır (override).
+                yanMenu.Sec(menuOgesi);
+                Text = $"{sayfa.Baslik} · VetKlinik";
+                _gorunenSayfa = sayfa;
+            }
+            finally
+            {
+                if (animasyonlu)
+                    _gecisYoneticisi.EndTransition();   // bitince AfterTransitionEnds → GorunurOldu
+                else if (_formGorundu)
+                    sayfa.GorunurOldu();
+            }
         }
 
-
+        // ---------------- Profil ----------------
 
         private void SifreDegistir()
-
         {
-
             using var form = new SifreDegistirForm();
-
             form.ShowDialog(this);
-
         }
-
-
 
         private void OturumuKapat()
-
         {
-
             var cevap = XtraMessageBox.Show("Oturumu kapatmak istediğinize emin misiniz?", "Oturumu Kapat",
-
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-
             if (cevap != DialogResult.Yes)
-
                 return;
 
-
-
             Oturum.Kapat();
-
             OturumKapatildi = true;
-
             Close();
-
         }
-
-
 
         // ---------------- Tema ----------------
 
-
-
         private void bbiTema_ItemClick(object sender, ItemClickEventArgs e)
-
         {
-
             Tema.Uygula(!Tema.KoyuMu);
-
             TemaDugmesiniGuncelle();
-
         }
-
-
 
         private void TemaDugmesiniGuncelle()
-
         {
-
             // Koyu temadaysak "güneş" (açığa geç), açık temadaysak "ay" (koyuya geç) göster.
-
             bbiTema.ImageOptions.SvgImage = Tema.KoyuMu ? Ikonlar.AcikTema : Ikonlar.KoyuTema;
-
             bbiTema.Hint = Tema.KoyuMu ? "Açık temaya geç" : "Koyu temaya geç";
-
         }
-
     }
-
 }
-

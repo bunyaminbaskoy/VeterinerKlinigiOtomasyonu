@@ -161,14 +161,20 @@ namespace VeterinerKlinigiOtomasyonu
         {
             int? yeniId = YeniKayit();
             if (yeniId.HasValue)
+            {
                 ListeyiYukle(yeniId);
+                Bildirim.Goster(this, "Kaydedildi", "Yeni kayıt başarıyla eklendi.", BildirimTuru.Basarili);
+            }
         }
 
         private void DuzenleTikla()
         {
             if (SeciliSatir is not { } satir) return;
             if (Duzenle(satir.Id))
+            {
                 ListeyiYukle(satir.Id);
+                Bildirim.Goster(this, "Güncellendi", "Değişiklikler kaydedildi.", BildirimTuru.Basarili);
+            }
         }
 
         private void SilTikla()
@@ -183,6 +189,7 @@ namespace VeterinerKlinigiOtomasyonu
             {
                 Sil(satir.Id);
                 ListeyiYukle(null);
+                Bildirim.Goster(this, "Silindi", "Kayıt listeden kaldırıldı.", BildirimTuru.Bilgi);
             }
             catch (DogrulamaException ex)
             {
