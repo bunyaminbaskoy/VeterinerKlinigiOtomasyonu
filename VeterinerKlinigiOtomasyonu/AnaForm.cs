@@ -160,11 +160,11 @@ namespace VeterinerKlinigiOtomasyonu
 
                 personeller = yanMenu.OgeEkle("Personeller", Ikonlar.Personeller,
 
-                    () => SayfaAc(personeller, "Personeller", () => new YapimAsamasindaSayfa("Personeller", Ikonlar.Personeller)));
+                    () => SayfaAc(personeller, "Personeller", () => new PersonelSayfasi()));
 
                 turler = yanMenu.OgeEkle("Hayvan Türleri", Ikonlar.Turler,
 
-                    () => SayfaAc(turler, "Turler", () => new YapimAsamasindaSayfa("Hayvan Türleri", Ikonlar.Turler)));
+                    () => SayfaAc(turler, "Turler", () => new TurSayfasi()));
 
             }
 

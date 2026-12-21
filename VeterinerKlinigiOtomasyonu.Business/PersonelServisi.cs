@@ -22,6 +22,21 @@ namespace VeterinerKlinigiOtomasyonu.Business
         }
 
         /// <summary>
+        /// Overload: Personel bilgilerini günceller. yeniSifre doluysa yönetici, eski şifreyi
+        /// bilmeden şifreyi de yeniler (örn. personel şifresini unuttuysa). Boşsa şifre aynı kalır.
+        /// </summary>
+        public void Guncelle(Personel personel, string? yeniSifre)
+        {
+            ArgumentNullException.ThrowIfNull(personel);
+            if (!string.IsNullOrEmpty(yeniSifre))
+            {
+                SifreKurallariniKontrolEt(yeniSifre);
+                personel.SifreHash = SifreHasher.Hashle(yeniSifre);
+            }
+            Guncelle(personel); // BaseServis'teki Guncelle -> Dogrula + kaydet
+        }
+
+        /// <summary>
         /// Kullanıcı adı ve şifre doğruysa personeli döner, değilse DogrulamaException fırlatır.
         /// Güvenlik için hangisinin yanlış olduğu söylenmez.
         /// </summary>
@@ -55,6 +70,12 @@ namespace VeterinerKlinigiOtomasyonu.Business
 
             personel.SifreHash = SifreHasher.Hashle(yeniSifre);
             repo.Guncelle(personel);
+        }
+
+        /// <summary>override: Personelleri ada göre sıralı getirir.</summary>
+        public override List<Personel> Listele()
+        {
+            return base.Listele().OrderBy(p => p.Ad).ThenBy(p => p.Soyad).ToList();
         }
 
         /// <summary>Randevu ve muayene ekranlarındaki veteriner seçimi için.</summary>

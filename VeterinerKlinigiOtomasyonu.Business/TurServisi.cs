@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using VeterinerKlinigiOtomasyonu.DataAccess;
 using VeterinerKlinigiOtomasyonu.Entities;
 
@@ -6,6 +7,17 @@ namespace VeterinerKlinigiOtomasyonu.Business
     /// <summary>Hayvan türleri (Kedi, Köpek...) için iş kuralları.</summary>
     public class TurServisi : BaseServis<Tur>
     {
+        /// <summary>override: Türleri aktif hayvanlarıyla getirir (her türde kaç hayvan var görünsün diye).</summary>
+        public override List<Tur> Listele()
+        {
+            using var context = ContextOlustur();
+            return new Repository<Tur>(context).Sorgu()
+                .Include(t => t.Hayvanlar.Where(h => h.AktifMi))
+                .Where(t => t.AktifMi)
+                .OrderBy(t => t.Ad)
+                .ToList();
+        }
+
         protected override void Dogrula(Tur tur, VeterinerKlinigiContext context, bool yeniKayit)
         {
             ZorunluAlan(tur.Ad, nameof(Tur.Ad), "Tür adı");
