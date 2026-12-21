@@ -36,6 +36,13 @@ namespace VeterinerKlinigiOtomasyonu
         public static SvgImage Sil => Getir("icon%20builder/actions_trash.svg");
         public static SvgImage Kaydet => Getir("icon%20builder/actions_check.svg");
 
+        // Raporlar
+        public static SvgImage Yazdir => Getir("print/print.svg");
+        public static SvgImage Pdf => Getir("export/exporttopdf.svg");
+        public static SvgImage Excel => Getir("export/exporttoxlsx.svg");
+        public static SvgImage Gelir => Getir("icon%20builder/business_money.svg");
+        public static SvgImage Gecmis => Getir("business%20objects/bo_audit_changehistory.svg");
+
         // Kütüphanede hayvan ve aşı ikonu olmadığı için kendi çizdiğimiz SVG'ler.
         // "Black" ve "Blue" sınıf adları sayesinde tema değişince renkleri de değişir.
         public static SvgImage Hayvanlar { get; } = SvgOlustur("""

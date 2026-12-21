@@ -144,7 +144,7 @@ namespace VeterinerKlinigiOtomasyonu
 
             raporlar = yanMenu.OgeEkle("Raporlar", Ikonlar.Raporlar,
 
-                () => SayfaAc(raporlar, "Raporlar", () => new YapimAsamasindaSayfa("Raporlar", Ikonlar.Raporlar)));
+                () => SayfaAc(raporlar, "Raporlar", () => new RaporSayfasi()));
 
 
 

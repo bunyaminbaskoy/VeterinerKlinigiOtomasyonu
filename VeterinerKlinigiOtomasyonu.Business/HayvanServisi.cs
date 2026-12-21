@@ -19,6 +19,13 @@ namespace VeterinerKlinigiOtomasyonu.Business
                 .ToList();
         }
 
+        /// <summary>Hayvanı türü ve sahibiyle birlikte getirir (hasta geçmişi raporu için).</summary>
+        public Hayvan? IliskileriyleGetir(int id)
+        {
+            using var context = ContextOlustur();
+            return IliskileriyleSorgu(context).FirstOrDefault(h => h.Id == id);
+        }
+
         public List<Hayvan> MusteriyeGoreListele(int musteriId)
         {
             using var context = ContextOlustur();

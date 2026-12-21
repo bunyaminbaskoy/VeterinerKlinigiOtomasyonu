@@ -19,6 +19,19 @@ namespace VeterinerKlinigiOtomasyonu.Business
                 .ToList();
         }
 
+        /// <summary>Sonraki dozu iki tarih arasına düşen aşılar (aşı takvimi raporu için), tarihe göre sıralı.</summary>
+        public List<Asi> SonrakiDozAraligi(DateTime baslangic, DateTime bitis)
+        {
+            using var context = ContextOlustur();
+            return new Repository<Asi>(context).Sorgu()
+                .Include(a => a.Hayvan).ThenInclude(h => h.Musteri)
+                .Include(a => a.Hayvan).ThenInclude(h => h.Tur)
+                .Where(a => a.AktifMi && a.Hayvan.AktifMi &&
+                            a.SonrakiTarih >= baslangic && a.SonrakiTarih < bitis)
+                .OrderBy(a => a.SonrakiTarih)
+                .ToList();
+        }
+
         /// <summary>Bir hayvanın aşı kartı (en yeni en üstte).</summary>
         public List<Asi> HayvaninAsilari(int hayvanId)
         {

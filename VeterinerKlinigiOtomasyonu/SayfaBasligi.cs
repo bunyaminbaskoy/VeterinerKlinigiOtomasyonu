@@ -13,7 +13,7 @@ namespace VeterinerKlinigiOtomasyonu
         /// <summary>Sağdaki ana işlem düğmesi. Tıklanınca ne olacağını sayfa belirler.</summary>
         public SimpleButton Dugme { get; }
 
-        public SayfaBasligi(string baslik, string aciklama, SvgImage ikon, string dugmeMetni)
+        public SayfaBasligi(string baslik, string aciklama, SvgImage ikon, string dugmeMetni, SvgImage? dugmeIkonu = null)
         {
             BackColor = Color.Transparent;
 
@@ -28,12 +28,12 @@ namespace VeterinerKlinigiOtomasyonu
             lblAciklama.Appearance.ForeColor = DXSkinColors.ForeColors.DisabledText;
             lblAciklama.Location = new Point(lblBaslik.Left + this.Olcekle(2), this.Olcekle(44));
 
-            Dugme = new SimpleButton { Text = dugmeMetni, Size = new Size(this.Olcekle(170), this.Olcekle(42)) };
+            Dugme = new SimpleButton { Text = dugmeMetni, Size = new Size(this.Olcekle(190), this.Olcekle(42)) };
             Dugme.Appearance.BackColor = DXSkinColors.FillColors.Primary;
             Dugme.Appearance.Font = new Font("Segoe UI Semibold", 10F);
             Dugme.Appearance.Options.UseBackColor = true;
             Dugme.Appearance.Options.UseFont = true;
-            Dugme.ImageOptions.Image = Cizim.IkonuBoya(Ikonlar.Ekle, this.Olcekle(16), Color.White);
+            Dugme.ImageOptions.Image = Cizim.IkonuBoya(dugmeIkonu ?? Ikonlar.Ekle, this.Olcekle(16), Color.White);
 
             Controls.AddRange(new Control[] { rozet, lblBaslik, lblAciklama, Dugme });
 

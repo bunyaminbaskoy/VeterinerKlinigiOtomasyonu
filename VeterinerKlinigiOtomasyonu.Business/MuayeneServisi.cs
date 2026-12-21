@@ -48,6 +48,16 @@ namespace VeterinerKlinigiOtomasyonu.Business
                 .ToList();
         }
 
+        /// <summary>İki tarih arasındaki muayeneler (gelir raporu için), tarihe göre sıralı.</summary>
+        public List<Muayene> TarihAraligindaListele(DateTime baslangic, DateTime bitis)
+        {
+            using var context = ContextOlustur();
+            return IliskileriyleSorgu(context)
+                .Where(m => m.Tarih >= baslangic && m.Tarih < bitis)
+                .OrderBy(m => m.Tarih)
+                .ToList();
+        }
+
         /// <summary>İki tarih arasındaki muayenelerin toplam ücreti (rapor için).</summary>
         public decimal ToplamUcret(DateTime baslangic, DateTime bitis)
         {
