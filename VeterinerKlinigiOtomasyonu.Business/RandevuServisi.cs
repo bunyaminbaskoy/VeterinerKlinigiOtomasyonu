@@ -56,12 +56,24 @@ namespace VeterinerKlinigiOtomasyonu.Business
         {
             return new Repository<Randevu>(context).Sorgu()
                 .Include(r => r.Hayvan).ThenInclude(h => h.Musteri)
+                .Include(r => r.Hayvan).ThenInclude(h => h.Tur)
                 .Include(r => r.Personel)
                 .Where(r => r.AktifMi);
         }
 
         protected override void Dogrula(Randevu randevu, VeterinerKlinigiContext context, bool yeniKayit)
         {
+            // Tamamlanmış ya da iptal edilmiş randevu sonradan değiştirilemez (geçmiş kayıt korunur).
+            if (!yeniKayit)
+            {
+                RandevuDurumu? mevcutDurum = context.Randevular
+                    .Where(r => r.Id == randevu.Id)
+                    .Select(r => (RandevuDurumu?)r.Durum)
+                    .FirstOrDefault();
+                if (mevcutDurum != RandevuDurumu.Bekliyor)
+                    throw new DogrulamaException("Sadece bekleyen randevular düzenlenebilir.");
+            }
+
             KayitMevcutOlmali<Hayvan>(context, randevu.HayvanId, nameof(Randevu.HayvanId), "hayvan");
 
             bool veterinerMi = context.Personeller.Any(p =>

@@ -28,7 +28,6 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly string _kayitBirimi;
         private readonly KartPanel _kart;
         private readonly SearchControl _arama;
-        private readonly SimpleButton _btnYeni;
         private readonly SimpleButton _btnDuzenle;
         private readonly SimpleButton _btnSil;
         private bool _sutunlarAyarlandi;
@@ -49,30 +48,8 @@ namespace VeterinerKlinigiOtomasyonu
             Padding = new Padding(this.Olcekle(28), this.Olcekle(20), this.Olcekle(28), this.Olcekle(24));
 
             // ---------- Üst kısım: ikon, başlık, açıklama ve "Yeni" düğmesi ----------
-            var ust = new Panel { Dock = DockStyle.Top, Height = this.Olcekle(84), BackColor = Color.Transparent };
-
-            var rozet = new IkonRozeti(ikon, 52, Renkler.Marka) { Location = new Point(this.Olcekle(8), this.Olcekle(10)) };
-
-            var lblBaslik = new LabelControl { Text = baslik };
-            lblBaslik.Appearance.Font = new Font("Segoe UI Semibold", 20F);
-            lblBaslik.Location = new Point(rozet.Right + this.Olcekle(14), this.Olcekle(4));
-
-            var lblAciklama = new LabelControl { Text = aciklama };
-            lblAciklama.Appearance.Font = new Font("Segoe UI", 10F);
-            lblAciklama.Appearance.ForeColor = DXSkinColors.ForeColors.DisabledText;
-            lblAciklama.Location = new Point(lblBaslik.Left + this.Olcekle(2), this.Olcekle(44));
-
-            _btnYeni = new SimpleButton { Text = yeniDugmesiMetni, Size = new Size(this.Olcekle(170), this.Olcekle(42)) };
-            _btnYeni.Appearance.BackColor = DXSkinColors.FillColors.Primary;
-            _btnYeni.Appearance.Font = new Font("Segoe UI Semibold", 10F);
-            _btnYeni.Appearance.Options.UseBackColor = true;
-            _btnYeni.Appearance.Options.UseFont = true;
-            _btnYeni.ImageOptions.Image = Cizim.IkonuBoya(Ikonlar.Ekle, this.Olcekle(16), Color.White);
-            _btnYeni.Click += (_, _) => YeniTikla();
-
-            ust.Controls.AddRange(new Control[] { rozet, lblBaslik, lblAciklama, _btnYeni });
-            ust.Resize += (_, _) => _btnYeni.Location =
-                new Point(ust.Width - _btnYeni.Width - this.Olcekle(8), this.Olcekle(14));
+            var ust = new SayfaBasligi(baslik, aciklama, ikon, yeniDugmesiMetni);
+            ust.Dugme.Click += (_, _) => YeniTikla();
 
             // ---------- Araç çubuğu: arama kutusu + Düzenle / Sil ----------
             var aracCubugu = new Panel { Dock = DockStyle.Top, Height = this.Olcekle(52), BackColor = Color.Transparent };

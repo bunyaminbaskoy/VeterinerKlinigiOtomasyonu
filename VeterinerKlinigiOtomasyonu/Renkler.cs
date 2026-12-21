@@ -30,6 +30,14 @@
         public static readonly Color Uyari = Renk("#D97706");
         public static readonly Color Hata = Renk("#DC2626");
 
+        /// <summary>Randevu durumunun rengi: Bekliyor turuncu, Tamamlandı yeşil, İptal kırmızı.</summary>
+        public static Color DurumRengi(Entities.RandevuDurumu durum) => durum switch
+        {
+            Entities.RandevuDurumu.Tamamlandi => Basarili,
+            Entities.RandevuDurumu.IptalEdildi => Hata,
+            _ => Uyari,
+        };
+
         // Temaya göre değişen renkler (açık / koyu)
         public static Color IcerikKarti => Tema.KoyuMu ? Renk("#2C2C2C") : Color.White;
         public static Color IcerikKartiKenar => Tema.KoyuMu ? Renk("#3A3A3A") : Renk("#E2E8E7");
