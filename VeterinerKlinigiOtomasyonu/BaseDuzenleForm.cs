@@ -1,7 +1,9 @@
 using DevExpress.LookAndFeel;
 using DevExpress.Utils.Svg;
 using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraEditors.DXErrorProvider;
+using VeterinerKlinigiOtomasyonu.Business;
 using VeterinerKlinigiOtomasyonu.Entities;
 
 namespace VeterinerKlinigiOtomasyonu
@@ -123,6 +125,61 @@ namespace VeterinerKlinigiOtomasyonu
 
         /// <summary>Boş metni null'a çevirir (isteğe bağlı alanlar için).</summary>
         protected static string? BosIseNull(string? metin) => string.IsNullOrWhiteSpace(metin) ? null : metin;
+
+        /// <summary>
+        /// Hayvan seçme kutusu (Randevu, Muayene ve Aşı pencerelerinde ortak).
+        /// "Pamuk (Kedi) · Ayşe Yılmaz" şeklinde görünür; hayvan veya sahip adı yazdıkça liste süzülür.
+        /// </summary>
+        protected LookUpEdit HayvanSecici()
+        {
+            var secici = EditorHazirla(new LookUpEdit());
+            secici.Properties.DataSource = new HayvanServisi().Listele()
+                .Select(h => new
+                {
+                    h.Id,
+                    Gorunen = $"{h.Ad} ({h.Tur.Ad}) · {h.Musteri.AdSoyad}",
+                    Hayvan = h.Ad,
+                    Tur = h.Tur.Ad,
+                    Sahibi = h.Musteri.AdSoyad,
+                    Telefon = Metinler.Telefon(h.Musteri.Telefon),
+                })
+                .ToList();
+            secici.Properties.DisplayMember = "Gorunen";
+            secici.Properties.ValueMember = "Id";
+            secici.Properties.Columns.Add(new LookUpColumnInfo("Hayvan", "Hayvan"));
+            secici.Properties.Columns.Add(new LookUpColumnInfo("Tur", "Tür"));
+            secici.Properties.Columns.Add(new LookUpColumnInfo("Sahibi", "Sahibi"));
+            secici.Properties.Columns.Add(new LookUpColumnInfo("Telefon", "Telefon"));
+            secici.Properties.SearchMode = SearchMode.AutoFilter;
+            secici.Properties.TextEditStyle = TextEditStyles.Standard;
+            secici.Properties.PopupWidth = this.Olcekle(520);
+            secici.Properties.NullText = "";
+            secici.Properties.NullValuePrompt = "Hayvan veya sahip adı yazın";
+            return secici;
+        }
+
+        /// <summary>Veteriner seçme kutusu. Tek veteriner varsa o seçili gelir.</summary>
+        protected LookUpEdit VeterinerSecici()
+        {
+            var secici = EditorHazirla(new LookUpEdit());
+            var veterinerler = new PersonelServisi().VeterinerleriListele()
+                .Select(p => new { p.Id, p.AdSoyad })
+                .ToList();
+            secici.Properties.DataSource = veterinerler;
+            secici.Properties.DisplayMember = "AdSoyad";
+            secici.Properties.ValueMember = "Id";
+            secici.Properties.Columns.Add(new LookUpColumnInfo("AdSoyad", "Veteriner"));
+            secici.Properties.ShowHeader = false;
+            secici.Properties.ShowFooter = false;
+            secici.Properties.NullText = "";
+            secici.Properties.NullValuePrompt = "Veteriner seçin";
+            if (veterinerler.Count == 1)
+                secici.EditValue = veterinerler[0].Id;
+            return secici;
+        }
+
+        /// <summary>Seçim kutusundaki Id'yi verir; seçim yapılmamışsa 0 (Business "geçerli seçiniz" der).</summary>
+        protected static int SeciliId(LookUpEdit secici) => secici.EditValue is int id ? id : 0;
 
         // ================= Template Method =================
 

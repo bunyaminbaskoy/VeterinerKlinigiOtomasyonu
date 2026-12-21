@@ -15,6 +15,29 @@ namespace VeterinerKlinigiOtomasyonu.Business
                 .ToList();
         }
 
+        /// <summary>
+        /// Randevu sonunda muayene kaydı ekler ve randevuyu "Tamamlandı" yapar.
+        /// İkisi tek SaveChanges ile kaydedilir: biri başarısız olursa diğeri de kaydedilmez (transaction).
+        /// </summary>
+        public void RandevudanEkle(Muayene muayene, int randevuId)
+        {
+            ArgumentNullException.ThrowIfNull(muayene);
+
+            using var context = ContextOlustur();
+            Randevu randevu = context.Randevular.FirstOrDefault(r => r.Id == randevuId && r.AktifMi)
+                ?? throw new DogrulamaException("Randevu bulunamadı.");
+            if (randevu.Durum != RandevuDurumu.Bekliyor)
+                throw new DogrulamaException("Sadece bekleyen randevular tamamlanabilir.");
+            if (muayene.HayvanId != randevu.HayvanId)
+                throw new DogrulamaException(nameof(Muayene.HayvanId), "Muayene edilen hasta, randevudaki hasta ile aynı olmalıdır.");
+
+            Dogrula(muayene, context, yeniKayit: true);
+
+            context.Muayeneler.Add(muayene);
+            randevu.Durum = RandevuDurumu.Tamamlandi;
+            context.SaveChanges();
+        }
+
         /// <summary>Bir hayvanın muayene geçmişi (en yeni en üstte).</summary>
         public List<Muayene> HayvanGecmisi(int hayvanId)
         {
@@ -38,6 +61,7 @@ namespace VeterinerKlinigiOtomasyonu.Business
         {
             return new Repository<Muayene>(context).Sorgu()
                 .Include(m => m.Hayvan).ThenInclude(h => h.Musteri)
+                .Include(m => m.Hayvan).ThenInclude(h => h.Tur)
                 .Include(m => m.Personel)
                 .Where(m => m.AktifMi);
         }

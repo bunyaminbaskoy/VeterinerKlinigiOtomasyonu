@@ -130,11 +130,11 @@ namespace VeterinerKlinigiOtomasyonu
 
             muayeneler = yanMenu.OgeEkle("Muayeneler", Ikonlar.Muayeneler,
 
-                () => SayfaAc(muayeneler, "Muayeneler", () => new YapimAsamasindaSayfa("Muayeneler", Ikonlar.Muayeneler)));
+                () => SayfaAc(muayeneler, "Muayeneler", () => new MuayeneSayfasi()));
 
             asilar = yanMenu.OgeEkle("Aşılar", Ikonlar.Asilar,
 
-                () => SayfaAc(asilar, "Asilar", () => new YapimAsamasindaSayfa("Aşılar", Ikonlar.Asilar)));
+                () => SayfaAc(asilar, "Asilar", () => new AsiSayfasi()));
 
 
 

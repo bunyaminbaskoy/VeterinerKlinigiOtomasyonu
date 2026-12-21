@@ -7,6 +7,18 @@ namespace VeterinerKlinigiOtomasyonu.Business
     /// <summary>Aşı kayıtları ve aşı hatırlatmaları.</summary>
     public class AsiServisi : BaseServis<Asi>
     {
+        /// <summary>override: Aşıları hayvan, tür ve sahip bilgisiyle getirir (en yeni en üstte).</summary>
+        public override List<Asi> Listele()
+        {
+            using var context = ContextOlustur();
+            return new Repository<Asi>(context).Sorgu()
+                .Include(a => a.Hayvan).ThenInclude(h => h.Musteri)
+                .Include(a => a.Hayvan).ThenInclude(h => h.Tur)
+                .Where(a => a.AktifMi && a.Hayvan.AktifMi)
+                .OrderByDescending(a => a.YapilmaTarihi)
+                .ToList();
+        }
+
         /// <summary>Bir hayvanın aşı kartı (en yeni en üstte).</summary>
         public List<Asi> HayvaninAsilari(int hayvanId)
         {

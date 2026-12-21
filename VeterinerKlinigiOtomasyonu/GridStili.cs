@@ -125,7 +125,11 @@ namespace VeterinerKlinigiOtomasyonu
         /// <summary>"Ali Yılmaz" -> "AY"</summary>
         private static string BasHarfler(string metin)
         {
-            var parcalar = metin.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // Sadece harfle başlayan kelimeler alınır: "Pamuk (Kedi)" -> "PK" değil "P" + "K", parantez atlanır.
+            var parcalar = metin.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(k => k.TrimStart('(', '"', '\''))
+                .Where(k => k.Length > 0 && char.IsLetter(k[0]))
+                .ToArray();
             if (parcalar.Length == 0) return "";
             string harfler = parcalar[0][..1] + (parcalar.Length > 1 ? parcalar[^1][..1] : "");
             return harfler.ToUpper(new System.Globalization.CultureInfo("tr-TR"));

@@ -125,7 +125,7 @@ namespace VeterinerKlinigiOtomasyonu
                     Tarih = a.SonrakiTarih!.Value.ToString("dd.MM.yyyy"),
                     Hayvan = a.Hayvan.Ad,
                     Asi = a.AsiAdi,
-                    Telefon = a.Hayvan.Musteri.Telefon,
+                    Telefon = Metinler.Telefon(a.Hayvan.Musteri.Telefon),
                 }).ToList();
 
                 // Anonim tipte "ş" kullanmadığımız için sütun başlığını elle düzeltiyoruz.

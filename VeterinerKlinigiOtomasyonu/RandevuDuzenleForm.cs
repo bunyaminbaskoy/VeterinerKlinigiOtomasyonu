@@ -31,42 +31,8 @@ namespace VeterinerKlinigiOtomasyonu
                    $"Her randevu {RandevuServisi.RandevuSuresiDakika} dakika sürer. Yıldızlı (*) alanlar zorunludur.",
                    Ikonlar.Randevular)
         {
-            // Hayvan listesi: "Pamuk (Kedi) · Ayşe Yılmaz" şeklinde görünür, yazdıkça süzülür.
-            _lkpHayvan = EditorHazirla(new LookUpEdit());
-            _lkpHayvan.Properties.DataSource = new HayvanServisi().Listele()
-                .Select(h => new
-                {
-                    h.Id,
-                    Gorunen = $"{h.Ad} ({h.Tur.Ad}) · {h.Musteri.AdSoyad}",
-                    Hayvan = h.Ad,
-                    Tur = h.Tur.Ad,
-                    Sahibi = h.Musteri.AdSoyad,
-                    Telefon = Metinler.Telefon(h.Musteri.Telefon),
-                })
-                .ToList();
-            _lkpHayvan.Properties.DisplayMember = "Gorunen";
-            _lkpHayvan.Properties.ValueMember = "Id";
-            _lkpHayvan.Properties.Columns.Add(new LookUpColumnInfo("Hayvan", "Hayvan"));
-            _lkpHayvan.Properties.Columns.Add(new LookUpColumnInfo("Tur", "Tür"));
-            _lkpHayvan.Properties.Columns.Add(new LookUpColumnInfo("Sahibi", "Sahibi"));
-            _lkpHayvan.Properties.Columns.Add(new LookUpColumnInfo("Telefon", "Telefon"));
-            _lkpHayvan.Properties.SearchMode = SearchMode.AutoFilter;
-            _lkpHayvan.Properties.TextEditStyle = TextEditStyles.Standard;
-            _lkpHayvan.Properties.PopupWidth = this.Olcekle(520);
-            _lkpHayvan.Properties.NullText = "";
-            _lkpHayvan.Properties.NullValuePrompt = "Hayvan veya sahip adı yazın";
-
-            _lkpVeteriner = EditorHazirla(new LookUpEdit());
-            _lkpVeteriner.Properties.DataSource = new PersonelServisi().VeterinerleriListele()
-                .Select(p => new { p.Id, p.AdSoyad })
-                .ToList();
-            _lkpVeteriner.Properties.DisplayMember = "AdSoyad";
-            _lkpVeteriner.Properties.ValueMember = "Id";
-            _lkpVeteriner.Properties.Columns.Add(new LookUpColumnInfo("AdSoyad", "Veteriner"));
-            _lkpVeteriner.Properties.ShowHeader = false;
-            _lkpVeteriner.Properties.ShowFooter = false;
-            _lkpVeteriner.Properties.NullText = "";
-            _lkpVeteriner.Properties.NullValuePrompt = "Veteriner seçin";
+            _lkpHayvan = HayvanSecici();         // BaseDuzenleForm'daki ortak yardımcılar
+            _lkpVeteriner = VeterinerSecici();
 
             _dtTarih = EditorHazirla(new DateEdit());
             _dtTarih.Properties.NullValuePrompt = "Gün seçin";
@@ -105,10 +71,6 @@ namespace VeterinerKlinigiOtomasyonu
             {
                 _dtTarih.EditValue = DateTime.Today;
             }
-
-            // Tek veteriner varsa onu seçili getir (kullanıcı bir tık kazanır).
-            if (_lkpVeteriner.EditValue == null && _lkpVeteriner.Properties.DataSource is System.Collections.IList { Count: 1 })
-                _lkpVeteriner.ItemIndex = 0;
         }
 
         private void TarihSaatiGoster(DateTime tarihSaat)
@@ -128,8 +90,8 @@ namespace VeterinerKlinigiOtomasyonu
                 throw new DogrulamaException("Saat", "Lütfen randevu saatini seçiniz.");
 
             Randevu randevu = _randevu ?? new Randevu();
-            randevu.HayvanId = _lkpHayvan.EditValue is int hayvanId ? hayvanId : 0;
-            randevu.PersonelId = _lkpVeteriner.EditValue is int personelId ? personelId : 0;
+            randevu.HayvanId = SeciliId(_lkpHayvan);
+            randevu.PersonelId = SeciliId(_lkpVeteriner);
             randevu.TarihSaat = tarih.Date + saat;
             randevu.Not = BosIseNull(_txtNot.Text);
 

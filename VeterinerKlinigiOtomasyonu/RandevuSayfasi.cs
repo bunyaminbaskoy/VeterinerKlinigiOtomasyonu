@@ -100,7 +100,7 @@ namespace VeterinerKlinigiOtomasyonu
             var navigatorKarti = new KartPanel("Tarih seç", kucukTakvim);
 
             _detay = new RandevuDetayPaneli();
-            _detay.TamamlaTiklandi += () => DurumDegistir(RandevuDurumu.Tamamlandi);
+            _detay.TamamlaTiklandi += Tamamla;
             _detay.IptalTiklandi += () => DurumDegistir(RandevuDurumu.IptalEdildi);
             _detay.DuzenleTiklandi += SeciliyiDuzenle;
             var detayKarti = new KartPanel("Seçili randevu", _detay);
@@ -310,8 +310,7 @@ namespace VeterinerKlinigiOtomasyonu
             {
                 bool bekliyor = randevu.Durum == RandevuDurumu.Bekliyor;
                 e.Menu.Items.Add(MenuOgesi("Düzenle", Ikonlar.Duzenle, SeciliyiDuzenle, bekliyor));
-                e.Menu.Items.Add(MenuOgesi("Tamamlandı olarak işaretle", Ikonlar.Kaydet,
-                    () => DurumDegistir(RandevuDurumu.Tamamlandi), bekliyor));
+                e.Menu.Items.Add(MenuOgesi("Muayeneyi kaydet ve tamamla", Ikonlar.Kaydet, Tamamla, bekliyor));
                 e.Menu.Items.Add(MenuOgesi("Randevuyu iptal et", Ikonlar.Sil,
                     () => DurumDegistir(RandevuDurumu.IptalEdildi), bekliyor));
             }
@@ -361,6 +360,19 @@ namespace VeterinerKlinigiOtomasyonu
             }
 
             using var form = new RandevuDuzenleForm(randevu.Id);
+            if (form.ShowDialog(this) == DialogResult.OK)
+                Yenile();
+        }
+
+        /// <summary>
+        /// Randevuyu tamamlamak = muayene kaydını girmek. Muayene penceresi randevu bilgileriyle açılır;
+        /// kaydedilirse randevu da "Tamamlandı" olur (ikisi birlikte, Business katmanında).
+        /// </summary>
+        private void Tamamla()
+        {
+            if (SeciliRandevu is not { } randevu || randevu.Durum != RandevuDurumu.Bekliyor) return;
+
+            using var form = new MuayeneDuzenleForm(null, randevu);
             if (form.ShowDialog(this) == DialogResult.OK)
                 Yenile();
         }
