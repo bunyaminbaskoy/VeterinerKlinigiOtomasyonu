@@ -1,0 +1,231 @@
+using DevExpress.LookAndFeel;
+using DevExpress.Utils.Svg;
+using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.DXErrorProvider;
+using VeterinerKlinigiOtomasyonu.Entities;
+
+namespace VeterinerKlinigiOtomasyonu
+{
+    /// <summary>
+    /// Kayıt ekleme / düzenleme pencerelerinin (Müşteri, Hayvan...) ortak atası.
+    ///
+    /// - Ortak görünüm: ikonlu başlık, alanlar, hata yazısı, Kaydet / İptal düğmeleri.
+    /// - Template Method deseni: "Kaydet" düğmesine basılınca neler olacağı (hataları temizle,
+    ///   kaydetmeyi dene, hata varsa ilgili alanı işaretle, başarılıysa pencereyi kapat) burada
+    ///   sabittir. Sadece "asıl kaydetme" adımı (abstract Kaydet) alt sınıflara bırakılmıştır.
+    /// - Business katmanından gelen DogrulamaException'daki AlanAdi'na bakarak hatalı kutuyu
+    ///   kırmızı ünlemle işaretler (örn. AlanAdi = "Telefon" ise telefon kutusu).
+    /// </summary>
+    public abstract class BaseDuzenleForm : XtraForm
+    {
+        private readonly Dictionary<string, BaseEdit> _alanlar = new();
+        private readonly List<Control[]> _satirlar = new();
+        private readonly DXErrorProvider _hataSaglayici = new();
+        private readonly IkonRozeti _rozet;
+        private readonly LabelControl _lblBaslik;
+        private readonly LabelControl _lblAltBaslik;
+        private readonly LabelControl _lblHata;
+        private readonly SimpleButton _btnKaydet;
+        private readonly SimpleButton _btnIptal;
+
+        /// <summary>Kaydedilen kaydın Id'si. Liste sayfası yeni kaydı seçili göstermek için kullanır.</summary>
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public int KaydedilenId { get; protected set; }
+
+        protected BaseDuzenleForm(string baslik, string altBaslik, SvgImage ikon)
+        {
+            Text = baslik;
+            AutoScaleMode = AutoScaleMode.None;     // ölçüleri kendimiz Olcekle ile hesaplıyoruz
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            StartPosition = FormStartPosition.CenterParent;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            ShowInTaskbar = false;
+            ClientSize = new Size(this.Olcekle(580), this.Olcekle(400));
+            IconOptions.ShowIcon = false;
+            _hataSaglayici.ContainerControl = this;
+
+            _rozet = new IkonRozeti(ikon, 46, Renkler.Marka);
+
+            _lblBaslik = new LabelControl { Text = baslik };
+            _lblBaslik.Appearance.Font = new Font("Segoe UI Semibold", 15F);
+
+            _lblAltBaslik = new LabelControl { Text = altBaslik };
+            _lblAltBaslik.Appearance.Font = new Font("Segoe UI", 9.5F);
+            _lblAltBaslik.Appearance.ForeColor = DXSkinColors.ForeColors.DisabledText;
+
+            _lblHata = new LabelControl { Visible = false, AutoSizeMode = LabelAutoSizeMode.Vertical };
+            _lblHata.Appearance.Font = new Font("Segoe UI Semibold", 9.5F);
+            _lblHata.Appearance.ForeColor = DXSkinColors.ForeColors.Critical;
+            _lblHata.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+
+            _btnKaydet = new SimpleButton { Text = "Kaydet", Size = new Size(this.Olcekle(130), this.Olcekle(40)) };
+            _btnKaydet.Appearance.BackColor = DXSkinColors.FillColors.Primary;
+            _btnKaydet.Appearance.Font = new Font("Segoe UI Semibold", 10F);
+            _btnKaydet.Appearance.Options.UseBackColor = true;
+            _btnKaydet.Appearance.Options.UseFont = true;
+            _btnKaydet.ImageOptions.Image = Cizim.IkonuBoya(Ikonlar.Kaydet, this.Olcekle(16), Color.White);
+            _btnKaydet.Click += (_, _) => KaydetTikla();
+
+            _btnIptal = new SimpleButton { Text = "İptal", Size = new Size(this.Olcekle(110), this.Olcekle(40)) };
+            _btnIptal.DialogResult = DialogResult.Cancel;
+
+            AcceptButton = _btnKaydet;
+            CancelButton = _btnIptal;
+            Controls.AddRange(new Control[] { _rozet, _lblBaslik, _lblAltBaslik, _lblHata, _btnKaydet, _btnIptal });
+        }
+
+        // ================= Alt sınıfların kullanacağı yardımcılar =================
+
+        /// <summary>
+        /// Pencereye bir satır ekler. Bir satırda 1 veya 2 alan olabilir; alanlar yan yana eşit genişlikte dizilir.
+        /// alanAdi, Business katmanındaki property adıdır (nameof(Musteri.Telefon) gibi); hata gösterirken kullanılır.
+        /// </summary>
+        protected void SatirEkle(params (string AlanAdi, string Etiket, BaseEdit Editor)[] alanlar)
+        {
+            var satir = new List<Control>();
+            foreach (var (alanAdi, etiket, editor) in alanlar)
+            {
+                var lbl = new LabelControl { Text = etiket };
+                lbl.Appearance.Font = new Font("Segoe UI Semibold", 9F);
+                lbl.Appearance.ForeColor = DXSkinColors.ForeColors.DisabledText;
+
+                _alanlar[alanAdi] = editor;
+                editor.EditValueChanged += (_, _) => _hataSaglayici.SetError(editor, null);
+
+                Controls.Add(lbl);
+                Controls.Add(editor);
+                satir.Add(lbl);
+                satir.Add(editor);
+            }
+            _satirlar.Add(satir.ToArray());
+        }
+
+        /// <summary>Modern görünümlü tek satırlık metin kutusu.</summary>
+        protected TextEdit MetinKutusu(string ipucu = "", int maksimumUzunluk = 0)
+        {
+            var kutu = new TextEdit();
+            kutu.Properties.NullValuePrompt = ipucu;
+            kutu.Properties.MaxLength = maksimumUzunluk;
+            return EditorHazirla(kutu);
+        }
+
+        /// <summary>Editörün yüksekliğini ve yazı tipini ortak hale getirir.</summary>
+        protected T EditorHazirla<T>(T editor, int yukseklik = 38) where T : BaseEdit
+        {
+            editor.Properties.AutoHeight = false;
+            editor.Height = this.Olcekle(yukseklik);
+            editor.Properties.Appearance.Font = new Font("Segoe UI", 10.5F);
+            editor.Properties.Appearance.Options.UseFont = true;
+            return editor;
+        }
+
+        /// <summary>Boş metni null'a çevirir (isteğe bağlı alanlar için).</summary>
+        protected static string? BosIseNull(string? metin) => string.IsNullOrWhiteSpace(metin) ? null : metin;
+
+        // ================= Template Method =================
+
+        /// <summary>
+        /// Asıl kaydetme işi: alanlardan nesneyi doldurup servise gönderir.
+        /// Hata olursa DogrulamaException fırlatır; gerisini bu sınıf halleder.
+        /// </summary>
+        protected abstract void Kaydet();
+
+        private void KaydetTikla()
+        {
+            HatalariTemizle();
+            try
+            {
+                Kaydet();
+                DialogResult = DialogResult.OK;   // pencere kapanır
+            }
+            catch (DogrulamaException ex)
+            {
+                HataGoster(ex);
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show("Kayıt yapılamadı.\n\nAyrıntı: " + (ex.InnerException?.Message ?? ex.Message),
+                    "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void HataGoster(DogrulamaException ex)
+        {
+            _lblHata.Text = ex.Message;
+            _lblHata.Visible = true;
+
+            if (ex.AlanAdi != null && _alanlar.TryGetValue(ex.AlanAdi, out BaseEdit? editor))
+            {
+                _hataSaglayici.SetError(editor, ex.Message, ErrorType.Critical);
+                editor.Focus();
+            }
+            YerlesimiYap();
+        }
+
+        private void HatalariTemizle()
+        {
+            _lblHata.Visible = false;
+            _hataSaglayici.ClearErrors();
+        }
+
+        // ================= Yerleşim =================
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            YerlesimiYap();
+            if (_satirlar.Count > 0) _satirlar[0][1].Focus();   // ilk kutuya odaklan
+        }
+
+        /// <summary>Kontrolleri yukarıdan aşağıya dizer ve pencere yüksekliğini içeriğe göre ayarlar.</summary>
+        private void YerlesimiYap()
+        {
+            int kenar = this.Olcekle(28);
+            int bosluk = this.Olcekle(16);
+            int genislik = ClientSize.Width - 2 * kenar;
+
+            _rozet.Location = new Point(kenar, this.Olcekle(24));
+            _lblBaslik.Location = new Point(_rozet.Right + this.Olcekle(14), _rozet.Top - this.Olcekle(2));
+            _lblAltBaslik.Location = new Point(_lblBaslik.Left + this.Olcekle(1), _lblBaslik.Bottom + this.Olcekle(2));
+
+            int y = _rozet.Bottom + this.Olcekle(26);
+            foreach (Control[] satir in _satirlar)
+            {
+                int alanSayisi = satir.Length / 2;
+                int alanGenisligi = (genislik - (alanSayisi - 1) * bosluk) / alanSayisi;
+                int satirYuksekligi = 0;
+
+                for (int i = 0; i < alanSayisi; i++)
+                {
+                    Control etiket = satir[i * 2], editor = satir[i * 2 + 1];
+                    int x = kenar + i * (alanGenisligi + bosluk);
+                    etiket.Location = new Point(x, y);
+                    editor.Location = new Point(x, etiket.Bottom + this.Olcekle(6));
+                    editor.Width = alanGenisligi;
+                    satirYuksekligi = Math.Max(satirYuksekligi, editor.Bottom - y);
+                }
+                y += satirYuksekligi + bosluk;
+            }
+
+            if (_lblHata.Visible)
+            {
+                _lblHata.Width = genislik;
+                _lblHata.Location = new Point(kenar, y);
+                y = _lblHata.Bottom + bosluk;
+            }
+
+            y += this.Olcekle(8);
+            _btnKaydet.Location = new Point(ClientSize.Width - kenar - _btnKaydet.Width, y);
+            _btnIptal.Location = new Point(_btnKaydet.Left - this.Olcekle(10) - _btnIptal.Width, y);
+            ClientSize = new Size(ClientSize.Width, _btnKaydet.Bottom + this.Olcekle(24));
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _hataSaglayici.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+}

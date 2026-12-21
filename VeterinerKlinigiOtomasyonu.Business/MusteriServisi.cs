@@ -7,6 +7,20 @@ namespace VeterinerKlinigiOtomasyonu.Business
     /// <summary>Müşteri (hayvan sahibi) işlemleri ve iş kuralları.</summary>
     public class MusteriServisi : BaseServis<Musteri>
     {
+        /// <summary>
+        /// override: Müşterileri aktif hayvanlarıyla birlikte getirir.
+        /// Böylece listede her müşterinin kaç hayvanı olduğu gösterilebilir.
+        /// </summary>
+        public override List<Musteri> Listele()
+        {
+            using var context = ContextOlustur();
+            return new Repository<Musteri>(context).Sorgu()
+                .Include(x => x.Hayvanlar.Where(h => h.AktifMi))
+                .Where(x => x.AktifMi)
+                .OrderBy(x => x.Ad).ThenBy(x => x.Soyad)
+                .ToList();
+        }
+
         /// <summary>Ad, soyad veya telefonda arama yapar.</summary>
         public List<Musteri> Ara(string? metin)
         {

@@ -1,5 +1,4 @@
-using DevExpress.LookAndFeel;
-using DevExpress.Utils;
+﻿using DevExpress.LookAndFeel;
 using DevExpress.Utils.Layout;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
@@ -54,8 +53,8 @@ namespace VeterinerKlinigiOtomasyonu
             _kartHayvan = new IstatistikKarti("Hayvanlar", "Kayıtlı hasta", Ikonlar.Hayvanlar, Renkler.KartMor);
             _kartAsi = new IstatistikKarti("Yaklaşan Aşılar", $"Önümüzdeki {YaklasanAsiGunSayisi} gün", Ikonlar.Asilar, Renkler.KartTuruncu);
 
-            _gridRandevular = ListeOlustur("Bugün için randevu bulunmuyor.");
-            _gridAsilar = ListeOlustur($"Önümüzdeki {YaklasanAsiGunSayisi} günde aşısı gelen hayvan yok.");
+            _gridRandevular = GridStili.ListeOlustur(this, "Bugün için randevu bulunmuyor.");
+            _gridAsilar = GridStili.ListeOlustur(this, $"Önümüzdeki {YaklasanAsiGunSayisi} günde aşısı gelen hayvan yok.");
             ((GridView)_gridRandevular.MainView).RowCellStyle += RandevuDurumRengi;
 
             _panelRandevular = new KartPanel("Bugünkü Randevular", _gridRandevular);
@@ -165,44 +164,6 @@ namespace VeterinerKlinigiOtomasyonu
                 "İptal edildi" => Renkler.Hata,
                 _ => e.Appearance.ForeColor,
             };
-        }
-
-        /// <summary>Kenarlıksız, sade, salt okunur bir liste (GridControl) oluşturur.</summary>
-        private GridControl ListeOlustur(string bosMesaj)
-        {
-            var grid = new GridControl();
-            var view = new GridView(grid);
-            grid.MainView = view;
-            grid.LookAndFeel.UseDefaultLookAndFeel = true;
-
-            view.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
-            view.OptionsBehavior.Editable = false;
-            view.OptionsView.ShowGroupPanel = false;
-            view.OptionsView.ShowIndicator = false;
-            view.OptionsView.ShowVerticalLines = DefaultBoolean.False;
-            view.OptionsView.ShowHorizontalLines = DefaultBoolean.True;
-            view.OptionsCustomization.AllowGroup = false;
-            view.OptionsSelection.EnableAppearanceFocusedCell = false;
-            view.FocusRectStyle = DrawFocusRectStyle.None;
-            view.RowHeight = this.Olcekle(40);
-            view.ColumnPanelRowHeight = this.Olcekle(34);
-            view.Appearance.HeaderPanel.Font = new Font("Segoe UI Semibold", 9F);
-            view.Appearance.HeaderPanel.ForeColor = DXSkinColors.ForeColors.DisabledText;
-            view.Appearance.Row.Font = new Font("Segoe UI", 9.75F);
-
-            // Liste boşken ortaya bilgilendirme yazısı çiz.
-            view.CustomDrawEmptyForeground += (sender, e) =>
-            {
-                if (view.RowCount > 0) return;
-                e.Appearance.Font = new Font("Segoe UI", 10F);
-                e.Appearance.ForeColor = DXSkinColors.ForeColors.DisabledText;
-                e.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
-                e.Appearance.TextOptions.VAlignment = VertAlignment.Center;
-                e.Appearance.DrawString(e.Cache, bosMesaj, e.Bounds);
-                e.Handled = true;
-            };
-
-            return grid;
         }
     }
 }

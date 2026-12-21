@@ -1,4 +1,4 @@
-namespace VeterinerKlinigiOtomasyonu
+﻿namespace VeterinerKlinigiOtomasyonu
 {
     /// <summary>
     /// Uygulamanın renk sistemi. Bütün renkler tek yerde tanımlı; bir rengi değiştirmek
@@ -33,6 +33,7 @@ namespace VeterinerKlinigiOtomasyonu
         // Temaya göre değişen renkler (açık / koyu)
         public static Color IcerikKarti => Tema.KoyuMu ? Renk("#2C2C2C") : Color.White;
         public static Color IcerikKartiKenar => Tema.KoyuMu ? Renk("#3A3A3A") : Renk("#E2E8E7");
+        public static Color SeciliSatir => Tema.KoyuMu ? Renk("#1E3F3B") : Renk("#E3F4F1");
 
         private static Color Renk(string hex) => ColorTranslator.FromHtml(hex);
     }

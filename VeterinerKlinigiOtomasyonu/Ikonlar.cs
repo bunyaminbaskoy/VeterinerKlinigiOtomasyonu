@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text;
 using DevExpress.Images;
 using DevExpress.Utils.Svg;
@@ -29,6 +29,12 @@ namespace VeterinerKlinigiOtomasyonu
         public static SvgImage AcikTema => Getir("icon%20builder/weather_sunny.svg");
         public static SvgImage Bildirim => Getir("icon%20builder/actions_bell.svg");
         public static SvgImage Yapim => Getir("icon%20builder/actions_settings.svg");
+
+        // Liste ekranlarındaki işlem düğmeleri
+        public static SvgImage Ekle => Getir("icon%20builder/actions_add.svg");
+        public static SvgImage Duzenle => Getir("icon%20builder/actions_edit.svg");
+        public static SvgImage Sil => Getir("icon%20builder/actions_trash.svg");
+        public static SvgImage Kaydet => Getir("icon%20builder/actions_check.svg");
 
         // Kütüphanede hayvan ve aşı ikonu olmadığı için kendi çizdiğimiz SVG'ler.
         // "Black" ve "Blue" sınıf adları sayesinde tema değişince renkleri de değişir.
