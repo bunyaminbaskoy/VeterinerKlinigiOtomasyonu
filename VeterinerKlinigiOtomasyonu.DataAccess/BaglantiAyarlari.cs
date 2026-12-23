@@ -29,6 +29,27 @@ namespace VeterinerKlinigiOtomasyonu.DataAccess
         }
 
         /// <summary>
+        /// appsettings.json'dan herhangi bir ayarı okur (örn. "Gemini:ApiKey").
+        /// Dosya ya da ayar yoksa null döner; ne yapılacağına çağıran karar verir.
+        /// </summary>
+        public static string? AyarGetir(string anahtar)
+        {
+            try
+            {
+                IConfiguration config = new ConfigurationBuilder()
+                    .SetBasePath(AyarDosyasiKlasorunuBul())
+                    .AddJsonFile(DosyaAdi, optional: false)
+                    .Build();
+                string? deger = config[anahtar];
+                return string.IsNullOrWhiteSpace(deger) ? null : deger.Trim();
+            }
+            catch (FileNotFoundException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
         /// appsettings.json'ı şu sırayla arar:
         /// 1) Uygulamanın çalıştığı klasör (bin\Debug\...) -> program çalışırken
         /// 2) Geçerli çalışma klasörü -> Package Manager Console (migration) sırasında

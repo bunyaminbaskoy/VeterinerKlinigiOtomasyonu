@@ -16,11 +16,15 @@ namespace VeterinerKlinigiOtomasyonu
     public class SiradakiHastaPaneli : Control
     {
         private readonly SimpleButton _btnBasla;
+        private readonly SimpleButton _btnOzet;
         private Randevu? _randevu;
         private Randevu? _sonraki;
 
         /// <summary>"Muayeneye Başla"ya basılınca, o anki randevu ile tetiklenir.</summary>
         public event Action<Randevu>? MuayeneyeBaslaTiklandi;
+
+        /// <summary>Yapay zeka özet düğmesine basılınca, o anki randevu ile tetiklenir.</summary>
+        public event Action<Randevu>? OzetIstendi;
 
         public SiradakiHastaPaneli()
         {
@@ -37,6 +41,15 @@ namespace VeterinerKlinigiOtomasyonu
             _btnBasla.Click += (_, _) => { if (_randevu != null) MuayeneyeBaslaTiklandi?.Invoke(_randevu); };
             Controls.Add(_btnBasla);
 
+            // Sadece ikon: yapay zeka ile hasta özeti
+            _btnOzet = new SimpleButton { Size = new Size(this.Olcekle(42), this.Olcekle(38)) };
+            _btnOzet.ImageOptions.Image = Cizim.IkonuBoya(Ikonlar.YapayZeka, this.Olcekle(20), Renkler.KartMor);
+            _btnOzet.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.None;
+            _btnOzet.ImageOptions.Location = DevExpress.XtraEditors.ImageLocation.MiddleCenter;
+            _btnOzet.Click += (_, _) => { if (_randevu != null) OzetIstendi?.Invoke(_randevu); };
+            DevExpress.Utils.ToolTipController.DefaultController.SetToolTip(_btnOzet, "Yapay zeka ile hasta özeti");
+            Controls.Add(_btnOzet);
+
             Tema.Degisti += TemaDegisti;
         }
 
@@ -48,6 +61,7 @@ namespace VeterinerKlinigiOtomasyonu
             _randevu = siradaki;
             _sonraki = sonraki;
             _btnBasla.Visible = siradaki != null;
+            _btnOzet.Visible = siradaki != null;
             Invalidate();
         }
 
@@ -55,6 +69,8 @@ namespace VeterinerKlinigiOtomasyonu
         {
             base.OnLayout(levent);
             _btnBasla.Location = new Point(0, Height - _btnBasla.Height - this.Olcekle(2));
+            // Kurucuda ilk düğme eklenirken de yerleşim çalışır; o anda özet düğmesi henüz oluşturulmamıştır.
+            _btnOzet?.Location = new Point(_btnBasla.Right + this.Olcekle(8), _btnBasla.Top);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -135,7 +151,7 @@ namespace VeterinerKlinigiOtomasyonu
                 ? "Başka bekleyen hasta yok"
                 : $"Sonra: {_sonraki.TarihSaat:HH:mm}  {_sonraki.Hayvan.Ad} ({_sonraki.Hayvan.Tur?.Ad})";
             TextRenderer.DrawText(g, sonra, kucukFont,
-                new Rectangle(_btnBasla.Right + this.Olcekle(14), _btnBasla.Top, Width - _btnBasla.Right - this.Olcekle(14), _btnBasla.Height),
+                new Rectangle(_btnOzet.Right + this.Olcekle(12), _btnBasla.Top, Width - _btnOzet.Right - this.Olcekle(12), _btnBasla.Height),
                 soluk, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
 

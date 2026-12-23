@@ -116,6 +116,11 @@ namespace VeterinerKlinigiOtomasyonu
             {
                 _siradaki = new SiradakiHastaPaneli();
                 _siradaki.MuayeneyeBaslaTiklandi += MuayeneyeBasla;
+                _siradaki.OzetIstendi += randevu =>
+                {
+                    using var form = new HastaOzetiFormu(randevu.HayvanId);
+                    form.ShowDialog(FindForm());
+                };
                 _panelGenis = new KartPanel("Sıradaki Hasta", _siradaki);
             }
             else

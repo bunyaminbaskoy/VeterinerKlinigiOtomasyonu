@@ -59,6 +59,26 @@ namespace VeterinerKlinigiOtomasyonu
             <rect class="Black" x="15.5" y="23" width="1" height="8"/></g></svg>
             """);
 
+        /// <summary>Yapay zeka (parıltı) ikonu: büyük ve küçük dört köşeli yıldız.</summary>
+        public static SvgImage YapayZeka { get; } = SvgOlustur("""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style type="text/css">.Blue{fill:#1177D7;}.Yellow{fill:#FFB115;}</style>
+            <path class="Blue" d="M13 4c.9 6.2 4.8 10.1 11 11-6.2.9-10.1 4.8-11 11-.9-6.2-4.8-10.1-11-11 6.2-.9 10.1-4.8 11-11z"/>
+            <path class="Yellow" d="M25 2c.45 3 1.95 4.55 5 5-3.05.45-4.55 2-5 5-.45-3-1.95-4.55-5-5 3.05-.45 4.55-2 5-5z"/>
+            <path class="Yellow" d="M26 21c.35 2.2 1.3 3.15 3.5 3.5-2.2.35-3.15 1.3-3.5 3.5-.35-2.2-1.3-3.15-3.5-3.5 2.2-.35 3.15-1.3 3.5-3.5z"/></svg>
+            """);
+
+        /// <summary>Mesaj gönder (kağıt uçak) ikonu.</summary>
+        public static SvgImage Gonder { get; } = SvgOlustur("""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style type="text/css">.Black{fill:#727272;}</style>
+            <path class="Black" d="M3 14.5 28 4l-6.5 24-7-7.5L22 10 11.5 18.5z"/></svg>
+            """);
+
+        /// <summary>Kapat (çarpı) ikonu.</summary>
+        public static SvgImage Kapat { get; } = SvgOlustur("""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style type="text/css">.Black{fill:#727272;}</style>
+            <path class="Black" d="M7.5 5.4 16 13.9l8.5-8.5 2.1 2.1-8.5 8.5 8.5 8.5-2.1 2.1-8.5-8.5-8.5 8.5-2.1-2.1 8.5-8.5-8.5-8.5z"/></svg>
+            """);
+
         private static SvgImage Getir(string yol)
         {
             return ImageResourceCache.Default.GetSvgImage("svgimages/" + yol);

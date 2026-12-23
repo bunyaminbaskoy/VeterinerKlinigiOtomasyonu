@@ -2,6 +2,7 @@ using System.ComponentModel;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
 using VeterinerKlinigiOtomasyonu.Business;
+using VeterinerKlinigiOtomasyonu.Business.YapayZeka;
 using VeterinerKlinigiOtomasyonu.Entities;
 
 namespace VeterinerKlinigiOtomasyonu
@@ -24,6 +25,7 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly MemoEdit _txtSikayet;
         private readonly MemoEdit _txtTani;
         private readonly MemoEdit _txtTedavi;
+        private MuayeneAsistaniPaneli? _asistan;   // ilk kullanımda oluşturulur
 
         public MuayeneDuzenleForm(int? id, Randevu? randevu = null)
             : base(id == null ? "Yeni Muayene" : "Muayeneyi Düzenle",
@@ -72,6 +74,11 @@ namespace VeterinerKlinigiOtomasyonu
             SatirEkle((nameof(Muayene.Tedavi), "Tedavi", _txtTedavi));
             SatirEkle((nameof(Muayene.Ucret), "Ücret (₺)", _spnUcret));
 
+            // Yapay zeka asistanı: sol altta düğme; basınca pencerenin sağında panel açılır.
+            var btnYapayZeka = SolAltDugmesiEkle("Yapay Zeka ile Değerlendir",
+                Cizim.IkonuBoya(Ikonlar.YapayZeka, this.Olcekle(18), Renkler.KartMor));
+            btnYapayZeka.Click += (_, _) => AsistaniAc();
+
             if (id != null)
             {
                 _muayene = _servis.Getir(id.Value)
@@ -93,6 +100,41 @@ namespace VeterinerKlinigiOtomasyonu
                 _txtSikayet.Text = randevu.Not;
             }
         }
+
+        // ================= Yapay Zeka Asistanı =================
+
+        private void AsistaniAc()
+        {
+            if (_asistan == null)
+            {
+                _asistan = new MuayeneAsistaniPaneli(iptal =>
+                    new YapayZekaServisi().MuayeneDegerlendirAsync(SeciliId(_lkpHayvan), _txtSikayet.Text, _muayene?.Id, iptal));
+                _asistan.FormaAktarTiklandi += FormaAktar;
+                SagPanelAc(_asistan, this.Olcekle(440));
+            }
+            _asistan.Degerlendir();
+        }
+
+        /// <summary>Seçilen tanıyı ve tedavi önerisini forma yazar (hekim sonra düzenleyebilir).</summary>
+        private void FormaAktar(TaniOnerisi tani, MuayeneDegerlendirmesi degerlendirme)
+        {
+            bool doluMu = !string.IsNullOrWhiteSpace(_txtTani.Text) || !string.IsNullOrWhiteSpace(_txtTedavi.Text);
+            if (doluMu && XtraMessageBox.Show(this, "Tanı ve tedavi alanlarında yazı var. Yapay zeka önerisiyle değiştirilsin mi?",
+                    "Forma Aktar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            string tedavi = degerlendirme.TedaviOnerisi;
+            if (degerlendirme.OnerilenTetkikler.Count > 0)
+                tedavi += Environment.NewLine + "Önerilen tetkikler: " + string.Join(", ", degerlendirme.OnerilenTetkikler);
+
+            _txtTani.Text = Kisalt(tani.Tani, _txtTani.Properties.MaxLength);
+            _txtTedavi.Text = Kisalt(tedavi, _txtTedavi.Properties.MaxLength);
+            Bildirim.Goster(this, "Forma aktarıldı", $"\"{tani.Tani}\" tanısı ve tedavi önerisi forma yazıldı. Kaydetmeden önce kontrol edin.",
+                BildirimTuru.Basarili);
+        }
+
+        private static string Kisalt(string metin, int uzunluk) =>
+            metin.Length <= uzunluk ? metin : metin[..(uzunluk - 1)].TrimEnd() + "…";
 
         protected override void Kaydet()
         {

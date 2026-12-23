@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using DevExpress.Utils.Svg;
 
 namespace VeterinerKlinigiOtomasyonu
@@ -9,6 +10,35 @@ namespace VeterinerKlinigiOtomasyonu
     /// </summary>
     public static class Cizim
     {
+        // ---------------- Çok satırlı metin ----------------
+        // TextRenderer (GDI), satır sığmayınca kelimeyi bazen Türkçe bir harfin yanından ikiye böler
+        // ("hakkı / nda"). GDI+ DrawString ise sadece kelime aralarından alt satıra geçer.
+        // Bu yüzden çok satırlı metinler bu iki yardımcıyla ölçülür ve çizilir.
+
+        private static readonly StringFormat SarmaBicimi = new(StringFormat.GenericDefault) { Trimming = StringTrimming.Word };
+        private static readonly StringFormat OrtaSarmaBicimi = new(StringFormat.GenericDefault)
+        {
+            Trimming = StringTrimming.Word,
+            Alignment = StringAlignment.Center,
+        };
+
+        /// <summary>Metnin verilen genişliğe sarıldığında kaplayacağı alan (kontrolün ekran ölçeğiyle).</summary>
+        public static Size SarMetinOlc(Control kontrol, string metin, Font font, int genislik)
+        {
+            using Graphics g = kontrol.CreateGraphics();
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            SizeF boyut = g.MeasureString(metin, font, Math.Max(1, genislik), SarmaBicimi);
+            return new Size((int)Math.Ceiling(boyut.Width), (int)Math.Ceiling(boyut.Height));
+        }
+
+        /// <summary>Metni alana kelime bölmeden sararak çizer. Ölçerken kullanılan genişlikle aynı alan verilmelidir.</summary>
+        public static void SarMetinCiz(this Graphics g, string metin, Font font, Rectangle alan, Color renk, bool ortala = false)
+        {
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            using var firca = new SolidBrush(renk);
+            g.DrawString(metin, font, firca, alan, ortala ? OrtaSarmaBicimi : SarmaBicimi);
+        }
+
         /// <summary>Köşeleri yuvarlatılmış dikdörtgen yolu.</summary>
         public static GraphicsPath YuvarlakDikdortgen(Rectangle r, int yaricap)
         {

@@ -37,6 +37,12 @@ namespace VeterinerKlinigiOtomasyonu
             : base("Hayvanlar", "Kliniğe kayıtlı hastaları, türlerini ve sahiplerini yönetin.", Ikonlar.Hayvanlar,
                    "Yeni Hayvan", "Hasta listesi", "hayvan", "Henüz kayıtlı hayvan yok. \"Yeni Hayvan\" ile ekleyebilirsiniz.")
         {
+            // Seçili hasta için yapay zeka özeti
+            AracDugmesiEkle("Yapay Zeka Özeti", Cizim.IkonuBoya(Ikonlar.YapayZeka, this.Olcekle(18), Renkler.KartMor), satir =>
+            {
+                using var form = new HastaOzetiFormu(satir.Id);
+                form.ShowDialog(FindForm());
+            });
         }
 
         protected override List<HayvanSatiri> Yukle()

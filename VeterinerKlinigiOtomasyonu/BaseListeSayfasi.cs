@@ -30,6 +30,8 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly SearchControl _arama;
         private readonly SimpleButton _btnDuzenle;
         private readonly SimpleButton _btnSil;
+        private readonly Panel _aracCubugu;
+        private readonly List<SimpleButton> _ekDugmeler = new();   // alt sınıfların eklediği düğmeler
         private bool _sutunlarAyarlandi;
 
         /// <summary>Alt sınıfların sütunları ayarlayabilmesi için liste görünümü (protected).</summary>
@@ -52,7 +54,7 @@ namespace VeterinerKlinigiOtomasyonu
             ust.Dugme.Click += (_, _) => YeniTikla();
 
             // ---------- Araç çubuğu: arama kutusu + Düzenle / Sil ----------
-            var aracCubugu = new Panel { Dock = DockStyle.Top, Height = this.Olcekle(52), BackColor = Color.Transparent };
+            var aracCubugu = _aracCubugu = new Panel { Dock = DockStyle.Top, Height = this.Olcekle(52), BackColor = Color.Transparent };
 
             _arama = new SearchControl { Width = this.Olcekle(340) };
             _arama.Properties.NullValuePrompt = "Listede ara...";
@@ -66,11 +68,7 @@ namespace VeterinerKlinigiOtomasyonu
             _btnSil.Click += (_, _) => SilTikla();
 
             aracCubugu.Controls.AddRange(new Control[] { _arama, _btnDuzenle, _btnSil });
-            aracCubugu.Resize += (_, _) =>
-            {
-                _btnSil.Location = new Point(aracCubugu.Width - _btnSil.Width, 0);
-                _btnDuzenle.Location = new Point(_btnSil.Left - _btnDuzenle.Width - this.Olcekle(8), 0);
-            };
+            aracCubugu.Resize += (_, _) => AracDugmeleriniDiz();
 
             // ---------- Liste ----------
             GridControl grid = GridStili.ListeOlustur(this, bosMesaj);
@@ -224,11 +222,41 @@ namespace VeterinerKlinigiOtomasyonu
             bool secili = SeciliSatir != null;
             _btnDuzenle.Enabled = secili;
             _btnSil.Enabled = secili;
+            foreach (SimpleButton d in _ekDugmeler) d.Enabled = secili;
         }
 
         private void KayitSayisiniGuncelle()
         {
             _kart.Aciklama = $"{Gorunum.DataRowCount} {_kayitBirimi}" + (DuzenlenebilirMi ? "" : "  ·  yalnızca görüntüleme");
+        }
+
+        /// <summary>
+        /// Araç çubuğuna, Düzenle düğmesinin soluna ek bir düğme koyar (örn. "Yapay Zeka Özeti").
+        /// Düğme sadece bir satır seçiliyken etkindir ve tıklanınca seçili satırla çağrılır.
+        /// </summary>
+        protected SimpleButton AracDugmesiEkle(string metin, Image resim, Action<TSatir> tikla)
+        {
+            var dugme = new SimpleButton { Text = metin, Height = this.Olcekle(36) };
+            dugme.ImageOptions.Image = resim;
+            dugme.Width = TextRenderer.MeasureText(metin, dugme.Font).Width + this.Olcekle(52);
+            dugme.Click += (_, _) => { if (SeciliSatir is { } satir) tikla(satir); };
+            _ekDugmeler.Add(dugme);
+            _aracCubugu.Controls.Add(dugme);
+            AracDugmeleriniDiz();
+            DugmeleriGuncelle();
+            return dugme;
+        }
+
+        /// <summary>Düğmeleri sağdan sola dizer: Sil, Düzenle, sonra ek düğmeler (gizli olanlar atlanır).</summary>
+        private void AracDugmeleriniDiz()
+        {
+            int sag = _aracCubugu.Width;
+            foreach (SimpleButton d in new[] { _btnSil, _btnDuzenle }.Concat(_ekDugmeler))
+            {
+                if (!DuzenlenebilirMi && (d == _btnSil || d == _btnDuzenle)) continue;   // salt okunurda gizliler
+                d.Location = new Point(sag - d.Width, 0);
+                sag = d.Left - this.Olcekle(8);
+            }
         }
 
         private SimpleButton AracDugmesi(string metin, SvgImage ikon)

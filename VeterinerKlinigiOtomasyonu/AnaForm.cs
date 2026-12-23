@@ -31,6 +31,10 @@ namespace VeterinerKlinigiOtomasyonu
         private BaseSayfa? _gorunenSayfa;
         private bool _formGorundu;
 
+        /// <summary>Sağdan açılan yapay zeka sohbet paneli (ilk açılışta oluşturulur).</summary>
+        private AsistanPaneli? _asistanPaneli;
+        private readonly BarButtonItem _bbiAsistan = new();
+
         /// <summary>
         /// Kullanıcı "Oturumu Kapat" dediyse true olur.
         /// Program.cs buna bakıp giriş ekranını tekrar açar.
@@ -44,6 +48,7 @@ namespace VeterinerKlinigiOtomasyonu
             IconOptions.SvgImage = Ikonlar.Hayvanlar;
             MenuyuOlustur();
             GecisAnimasyonunuHazirla();
+            AsistanDugmesiniEkle();
             Shown += AnaForm_Shown;
         }
 
@@ -183,6 +188,67 @@ namespace VeterinerKlinigiOtomasyonu
                 else if (_formGorundu)
                     sayfa.GorunurOldu();
             }
+        }
+
+        // ---------------- Yapay Zeka: Klinik Asistanı ----------------
+
+        /// <summary>Başlık çubuğuna, tema düğmesinin soluna "Asistan" düğmesi ekler.</summary>
+        private void AsistanDugmesiniEkle()
+        {
+            _bbiAsistan.Caption = "Asistan";
+            _bbiAsistan.Hint = "Klinik Asistanı (Ctrl+K) — yapay zekaya klinikle ilgili soru sorun";
+            _bbiAsistan.ImageOptions.SvgImage = Ikonlar.YapayZeka;
+            _bbiAsistan.ImageOptions.SvgImageSize = new Size(18, 18);
+            _bbiAsistan.PaintStyle = BarItemPaintStyle.CaptionGlyph;
+            _bbiAsistan.Alignment = BarItemLinkAlignment.Right;
+            _bbiAsistan.ItemAppearance.Normal.Font = new Font("Segoe UI Semibold", 9F);
+            _bbiAsistan.ItemAppearance.Normal.Options.UseFont = true;
+            _bbiAsistan.ItemClick += (_, _) => AsistaniAcKapat();
+
+            fluentFormDefaultManager.Items.Add(_bbiAsistan);
+            baslikCubugu.Items.Add(_bbiAsistan);
+            baslikCubugu.TitleItemLinks.Insert(0, _bbiAsistan);
+        }
+
+        private void AsistaniAcKapat()
+        {
+            if (_asistanPaneli == null)
+            {
+                _asistanPaneli = new AsistanPaneli();
+                _asistanPaneli.Kapandi += () => _bbiAsistan.Down = false;
+                Controls.Add(_asistanPaneli);
+                Resize += (_, _) => AsistanPaneliniYerlestir();
+            }
+
+            if (_asistanPaneli.AcikMi)
+                _asistanPaneli.Kapat();
+            else
+            {
+                AsistanPaneliniYerlestir();
+                _asistanPaneli.Ac(ClientSize.Width - _asistanPaneli.Width);
+            }
+        }
+
+        /// <summary>Panel, başlık çubuğunun altından pencerenin altına kadar, sağ kenara yaslı durur.</summary>
+        private void AsistanPaneliniYerlestir()
+        {
+            if (_asistanPaneli == null) return;
+            int ust = baslikCubugu.Bottom;
+            _asistanPaneli.Top = ust;
+            _asistanPaneli.Height = ClientSize.Height - ust;
+            if (_asistanPaneli.AcikMi)
+                _asistanPaneli.Left = ClientSize.Width - _asistanPaneli.Width;
+        }
+
+        /// <summary>Ctrl+K: asistanı aç / kapat (modern uygulamalardaki "komut paleti" kısayolu).</summary>
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == (Keys.Control | Keys.K))
+            {
+                AsistaniAcKapat();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         // ---------------- Profil ----------------

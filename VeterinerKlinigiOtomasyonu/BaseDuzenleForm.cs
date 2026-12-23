@@ -29,6 +29,10 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly LabelControl _lblHata;
         private readonly SimpleButton _btnKaydet;
         private readonly SimpleButton _btnIptal;
+        private readonly int _icerikGenisligi;          // alanların bulunduğu sol kısmın genişliği
+        private SimpleButton? _solAltDugme;             // örn. "Yapay Zeka ile Değerlendir"
+        private Control? _sagPanel;                     // sağa açılan yan panel (örn. yapay zeka asistanı)
+        private int _sagPanelGenisligi;                 // yan panelin o an görünen genişliği (animasyonda büyür)
 
         /// <summary>Kaydedilen kaydın Id'si. Liste sayfası yeni kaydı seçili göstermek için kullanır.</summary>
         [System.ComponentModel.Browsable(false)]
@@ -44,7 +48,8 @@ namespace VeterinerKlinigiOtomasyonu
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(this.Olcekle(580), this.Olcekle(400));
+            _icerikGenisligi = this.Olcekle(580);
+            ClientSize = new Size(_icerikGenisligi, this.Olcekle(400));
             IconOptions.ShowIcon = false;
             _hataSaglayici.ContainerControl = this;
 
@@ -178,6 +183,42 @@ namespace VeterinerKlinigiOtomasyonu
             return secici;
         }
 
+        /// <summary>Kaydet / İptal ile aynı hizada, sol alta ek bir düğme koyar.</summary>
+        protected SimpleButton SolAltDugmesiEkle(string metin, Image? resim = null)
+        {
+            _solAltDugme = new SimpleButton { Text = metin, Height = this.Olcekle(40) };
+            _solAltDugme.Appearance.Font = new Font("Segoe UI Semibold", 9.75F);
+            _solAltDugme.Appearance.Options.UseFont = true;
+            _solAltDugme.ImageOptions.Image = resim;
+            _solAltDugme.Width = TextRenderer.MeasureText(metin, _solAltDugme.Appearance.Font).Width + this.Olcekle(resim == null ? 32 : 58);
+            Controls.Add(_solAltDugme);
+            return _solAltDugme;
+        }
+
+        /// <summary>
+        /// Pencerenin sağına bir yan panel açar. Pencere sağa doğru kayarak genişler (animasyon),
+        /// ekranın ortasında kalması için aynı anda sola da biraz kayar.
+        /// </summary>
+        protected void SagPanelAc(Control panel, int genislik)
+        {
+            if (_sagPanel != null) return;
+            _sagPanel = panel;
+            panel.Width = genislik;
+            Controls.Add(panel);
+
+            int baslangicSol = Left;
+            Rectangle ekran = Screen.FromControl(this).WorkingArea;
+            var animasyon = new Animasyon(320, t =>
+            {
+                _sagPanelGenisligi = (int)(genislik * t);
+                int sol = baslangicSol - (int)(genislik / 2.0 * t);
+                Left = Math.Max(ekran.Left, Math.Min(sol, ekran.Right - Width));
+                YerlesimiYap();
+            });
+            animasyon.Baslat();
+            FormClosed += (_, _) => animasyon.Dispose();
+        }
+
         /// <summary>Seçim kutusundaki Id'yi verir; seçim yapılmamışsa 0 (Business "geçerli seçiniz" der).</summary>
         protected static int SeciliId(LookUpEdit secici) => secici.EditValue is int id ? id : 0;
 
@@ -241,7 +282,7 @@ namespace VeterinerKlinigiOtomasyonu
         {
             int kenar = this.Olcekle(28);
             int bosluk = this.Olcekle(16);
-            int genislik = ClientSize.Width - 2 * kenar;
+            int genislik = _icerikGenisligi - 2 * kenar;
 
             _rozet.Location = new Point(kenar, this.Olcekle(24));
             _lblBaslik.Location = new Point(_rozet.Right + this.Olcekle(14), _rozet.Top - this.Olcekle(2));
@@ -274,9 +315,15 @@ namespace VeterinerKlinigiOtomasyonu
             }
 
             y += this.Olcekle(8);
-            _btnKaydet.Location = new Point(ClientSize.Width - kenar - _btnKaydet.Width, y);
+            _btnKaydet.Location = new Point(_icerikGenisligi - kenar - _btnKaydet.Width, y);
             _btnIptal.Location = new Point(_btnKaydet.Left - this.Olcekle(10) - _btnIptal.Width, y);
-            ClientSize = new Size(ClientSize.Width, _btnKaydet.Bottom + this.Olcekle(24));
+            if (_solAltDugme != null)
+                _solAltDugme.Location = new Point(kenar, y);
+            ClientSize = new Size(_icerikGenisligi + _sagPanelGenisligi, _btnKaydet.Bottom + this.Olcekle(24));
+
+            // Yan panel: içerik alanının sağında, pencerenin tam boyu.
+            if (_sagPanel != null)
+                _sagPanel.Bounds = new Rectangle(_icerikGenisligi, 0, _sagPanel.Width, ClientSize.Height);
         }
 
         protected override void Dispose(bool disposing)
