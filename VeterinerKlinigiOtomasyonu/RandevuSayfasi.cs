@@ -36,6 +36,13 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly CheckButton _btnGun;
         private readonly CheckButton _btnHafta;
         private readonly CheckButton _btnAy;
+        private readonly CheckButton _btnBenim;
+
+        /// <summary>Muayene kaydı (randevuyu tamamlama) bu kullanıcıya açık mı?</summary>
+        private readonly bool _tamamlayabilir = Oturum.Yetkisi(Yetki.MuayeneKaydi);
+
+        /// <summary>Veteriner "Sadece benim" seçiliyse yalnızca kendi randevularını görür.</summary>
+        private bool SadeceBenim => Oturum.VeterinerMi && _btnBenim.Checked;
 
         /// <summary>Yüklenen randevular. Anahtar: randevu Id'si.</summary>
         private Dictionary<int, Randevu> _randevular = new();
@@ -71,6 +78,21 @@ namespace VeterinerKlinigiOtomasyonu
             btnIleri.Click += (_, _) => _takvim.Services.DateTimeNavigation.NavigateForward();
             foreach (var d in new[] { btnGeri, btnIleri }) d.Appearance.Font = new Font("Segoe UI Semibold", 13F);
 
+            // Sadece veterinerde görünür; varsayılan olarak açıktır (doktor önce kendi gününü görür).
+            _btnBenim = new CheckButton
+            {
+                Text = "Sadece benim randevularım",
+                Checked = Oturum.VeterinerMi,
+                Visible = Oturum.VeterinerMi,
+                Size = new Size(this.Olcekle(226), baslik.Dugme.Height),
+            };
+            _btnBenim.Appearance.Font = new Font("Segoe UI Semibold", 9.5F);
+            // Başlık şeridinde, "Yeni Randevu" düğmesinin solunda durur.
+            baslik.EkKontrolEkle(_btnBenim);
+            _btnBenim.ImageOptions.SvgImage = Ikonlar.Musteriler;
+            _btnBenim.ImageOptions.SvgImageSize = new Size(16, 16);
+            _btnBenim.CheckedChanged += (_, _) => Yenile();
+
             _lblAralik = new LabelControl();
             _lblAralik.Appearance.Font = new Font("Segoe UI Semibold", 12F);
 
@@ -99,7 +121,7 @@ namespace VeterinerKlinigiOtomasyonu
             var kucukTakvim = new DateNavigator { SchedulerControl = _takvim, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
             var navigatorKarti = new KartPanel("Tarih seç", kucukTakvim);
 
-            _detay = new RandevuDetayPaneli();
+            _detay = new RandevuDetayPaneli { TamamlayabilirMi = _tamamlayabilir };
             _detay.TamamlaTiklandi += Tamamla;
             _detay.IptalTiklandi += () => DurumDegistir(RandevuDurumu.IptalEdildi);
             _detay.DuzenleTiklandi += SeciliyiDuzenle;
@@ -223,7 +245,10 @@ namespace VeterinerKlinigiOtomasyonu
         {
             try
             {
-                _randevular = _servis.Listele().ToDictionary(r => r.Id);
+                int benimId = Oturum.AktifPersonel?.Id ?? 0;
+                _randevular = _servis.Listele()
+                    .Where(r => !SadeceBenim || r.PersonelId == benimId)
+                    .ToDictionary(r => r.Id);
 
                 _depo.Appointments.DataSource = _randevular.Values.Select(r => new TakvimOgesi(
                     r.Id,
@@ -285,7 +310,7 @@ namespace VeterinerKlinigiOtomasyonu
             };
 
             int sayi = _randevular.Values.Count(r => r.TarihSaat >= aralik.Start && r.TarihSaat < aralik.End);
-            _takvimKarti.Aciklama = $"Bu aralıkta {sayi} randevu";
+            _takvimKarti.Aciklama = $"Bu aralıkta {sayi} randevu{(SadeceBenim ? "nuz" : "")}";
 
             _btnGun.Checked = _takvim.ActiveViewType == SchedulerViewType.Day;
             _btnHafta.Checked = _takvim.ActiveViewType == SchedulerViewType.FullWeek;
@@ -310,7 +335,7 @@ namespace VeterinerKlinigiOtomasyonu
             {
                 bool bekliyor = randevu.Durum == RandevuDurumu.Bekliyor;
                 e.Menu.Items.Add(MenuOgesi("Düzenle", Ikonlar.Duzenle, SeciliyiDuzenle, bekliyor));
-                e.Menu.Items.Add(MenuOgesi("Muayeneyi kaydet ve tamamla", Ikonlar.Kaydet, Tamamla, bekliyor));
+                e.Menu.Items.Add(MenuOgesi("Muayeneyi kaydet ve tamamla", Ikonlar.Kaydet, Tamamla, bekliyor && _tamamlayabilir));
                 e.Menu.Items.Add(MenuOgesi("Randevuyu iptal et", Ikonlar.Sil,
                     () => DurumDegistir(RandevuDurumu.IptalEdildi), bekliyor));
             }
@@ -370,7 +395,7 @@ namespace VeterinerKlinigiOtomasyonu
         /// </summary>
         private void Tamamla()
         {
-            if (SeciliRandevu is not { } randevu || randevu.Durum != RandevuDurumu.Bekliyor) return;
+            if (!_tamamlayabilir || SeciliRandevu is not { } randevu || randevu.Durum != RandevuDurumu.Bekliyor) return;
 
             using var form = new MuayeneDuzenleForm(null, randevu);
             if (form.ShowDialog(this) == DialogResult.OK)

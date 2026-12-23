@@ -38,13 +38,14 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly LabelControl _lblSelam;
         private readonly LabelControl _lblTarih;
         private readonly IstatistikKarti _kartRandevu;
-        private readonly IstatistikKarti _kartMusteri;
+        private readonly IstatistikKarti _kartIkinci;     // yönetici/sekreter: Müşteriler · veteriner: Bu Ay Muayenelerim
         private readonly IstatistikKarti _kartHayvan;
         private readonly IstatistikKarti _kartAsi;
-        private readonly ChartControl _grafikGelir;
+        private readonly ChartControl? _grafikGelir;      // sadece gelir yetkisi olana
+        private readonly SiradakiHastaPaneli? _siradaki;  // sadece veterinere
         private readonly ChartControl _grafikTurler;
         private readonly ChartControl _grafikHafta;
-        private readonly KartPanel _panelGelir;
+        private readonly KartPanel _panelGenis;           // Aylık Gelir / Sıradaki Hasta / Hızlı İşlemler
         private readonly KartPanel _panelTurler;
         private readonly KartPanel _panelHafta;
         private readonly GridControl _gridRandevular;
@@ -52,15 +53,33 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly KartPanel _panelRandevular;
         private readonly KartPanel _panelAsilar;
 
+        // ROL TABANLI EKRAN: Sayfa giriş yapan kişiye göre bir kez şekillenir.
+        //  - Yönetici : klinik geneli + aylık gelir grafiği
+        //  - Veteriner: sadece kendi hastaları + "Sıradaki Hasta" kartı
+        //  - Sekreter : klinik geneli + "Hızlı İşlemler" (kayıt ve randevu kısayolları)
+        private readonly bool _veterinerGorunumu = Oturum.VeterinerMi;
+        private readonly bool _gelirGorunur = Oturum.Yetkisi(Yetki.GelirGoruntuleme);
+        private readonly int _benimId = Oturum.AktifPersonel?.Id ?? 0;
+
         // Kartlarda sayarak gösterilecek değerler (Yenile'de hesaplanır, GorunurOldu'da canlandırılır).
-        private int _bekleyenRandevu, _musteriSayisi, _hayvanSayisi, _yaklasanAsi;
+        private int _bekleyenRandevu, _ikinciSayi, _hayvanSayisi, _yaklasanAsi;
+        private Randevu? _siradakiRandevu;
         private bool _grafiklerIlkKezGosteriliyor = true;
 
         public override string Baslik => "Ana Sayfa";
 
-        /// <summary>Hoş geldin bildiriminde gösterilen tek cümlelik günlük özet.</summary>
-        public string GunlukOzet =>
-            $"Bugün {_bekleyenRandevu} bekleyen randevu ve {YaklasanAsiGunSayisi} gün içinde {_yaklasanAsi} yaklaşan aşı var.";
+        /// <summary>Hoş geldin bildiriminde gösterilen tek cümlelik günlük özet (role göre).</summary>
+        public string GunlukOzet
+        {
+            get
+            {
+                if (!_veterinerGorunumu)
+                    return $"Bugün {_bekleyenRandevu} bekleyen randevu ve {YaklasanAsiGunSayisi} gün içinde {_yaklasanAsi} yaklaşan aşı var.";
+                if (_siradakiRandevu is not { } r)
+                    return "Bugün bekleyen hastanız yok. İyi çalışmalar!";
+                return $"Bugün {_bekleyenRandevu} hastanız var. Sıradaki: {r.TarihSaat:HH:mm} {r.Hayvan.Ad} ({r.Hayvan.Tur?.Ad}).";
+            }
+        }
 
         public AnaSayfa()
         {
@@ -74,28 +93,47 @@ namespace VeterinerKlinigiOtomasyonu
             _lblTarih.Appearance.ForeColor = DXSkinColors.ForeColors.DisabledText;
 
             // Aynı sınıftan, farklı başlık/ikon/renkle dört kart. Karta tıklanınca ilgili sayfa açılır.
-            _kartRandevu = new IstatistikKarti("Bugünkü Randevular", "Bekleyen randevu sayısı", Ikonlar.Bugun, Renkler.KartTurkuaz);
-            _kartMusteri = new IstatistikKarti("Müşteriler", "Kayıtlı hayvan sahibi", Ikonlar.Musteriler, Renkler.KartMavi);
+            _kartRandevu = _veterinerGorunumu
+                ? new IstatistikKarti("Bugünkü Hastalarım", "Bekleyen randevunuz", Ikonlar.Bugun, Renkler.KartTurkuaz)
+                : new IstatistikKarti("Bugünkü Randevular", "Bekleyen randevu sayısı", Ikonlar.Bugun, Renkler.KartTurkuaz);
+            _kartIkinci = _veterinerGorunumu
+                ? new IstatistikKarti("Bu Ay Muayenelerim", "Bu ay yaptığınız muayene", Ikonlar.Muayeneler, Renkler.KartMavi)
+                : new IstatistikKarti("Müşteriler", "Kayıtlı hayvan sahibi", Ikonlar.Musteriler, Renkler.KartMavi);
             _kartHayvan = new IstatistikKarti("Hayvanlar", "Kayıtlı hasta", Ikonlar.Hayvanlar, Renkler.KartMor);
             _kartAsi = new IstatistikKarti("Yaklaşan Aşılar", $"Önümüzdeki {YaklasanAsiGunSayisi} gün", Ikonlar.Asilar, Renkler.KartTuruncu);
             _kartRandevu.Click += (_, _) => SayfayaGit("Randevular");
-            _kartMusteri.Click += (_, _) => SayfayaGit("Musteriler");
+            _kartIkinci.Click += (_, _) => SayfayaGit(_veterinerGorunumu ? "Muayeneler" : "Musteriler");
             _kartHayvan.Click += (_, _) => SayfayaGit("Hayvanlar");
             _kartAsi.Click += (_, _) => SayfayaGit("Asilar");
 
+            // Geniş kart role göre değişir.
+            if (_gelirGorunur)
+            {
+                _grafikGelir = GelirGrafigiOlustur();
+                _panelGenis = new KartPanel("Aylık Gelir", _grafikGelir);
+            }
+            else if (_veterinerGorunumu)
+            {
+                _siradaki = new SiradakiHastaPaneli();
+                _siradaki.MuayeneyeBaslaTiklandi += MuayeneyeBasla;
+                _panelGenis = new KartPanel("Sıradaki Hasta", _siradaki);
+            }
+            else
+            {
+                _panelGenis = new KartPanel("Hızlı İşlemler", HizliIslemlerOlustur());
+            }
+
             // Grafikler
-            _grafikGelir = GelirGrafigiOlustur();
             _grafikTurler = TurGrafigiOlustur();
             _grafikHafta = HaftaGrafigiOlustur();
-            _panelGelir = new KartPanel("Aylık Gelir", _grafikGelir);
             _panelTurler = new KartPanel("Hasta Dağılımı", _grafikTurler);
-            _panelHafta = new KartPanel("Bu Hafta", _grafikHafta);
+            _panelHafta = new KartPanel(_veterinerGorunumu ? "Haftam" : "Bu Hafta", _grafikHafta);
 
             // Listeler
             _gridRandevular = GridStili.ListeOlustur(this, "Bugün için randevu bulunmuyor.");
             _gridAsilar = GridStili.ListeOlustur(this, $"Önümüzdeki {YaklasanAsiGunSayisi} günde aşısı gelen hayvan yok.");
             ((GridView)_gridRandevular.MainView).RowCellStyle += RandevuDurumRengi;
-            _panelRandevular = new KartPanel("Bugünkü Randevular", _gridRandevular);
+            _panelRandevular = new KartPanel(_veterinerGorunumu ? "Bugünkü Randevularım" : "Bugünkü Randevular", _gridRandevular);
             _panelAsilar = new KartPanel("Yaklaşan Aşılar", _gridAsilar);
 
             // Yerleşim: DevExpress TablePanel ile 4 sütunlu satır/sütun düzeni.
@@ -111,7 +149,7 @@ namespace VeterinerKlinigiOtomasyonu
                 new TablePanelRow(TablePanelEntityStyle.Relative, 1F),                 // listeler
             });
 
-            // Grafik satırının sütun genişlikleri farklı: gelir geniş, halka grafik dar.
+            // Grafik satırının sütun genişlikleri farklı: geniş kart solda, halka grafik dar.
             var grafikSatiri = new TablePanel { Dock = DockStyle.Fill, Margin = Padding.Empty };
             grafikSatiri.Columns.AddRange(new[]
             {
@@ -120,21 +158,21 @@ namespace VeterinerKlinigiOtomasyonu
                 new TablePanelColumn(TablePanelEntityStyle.Relative, 1.25F),
             });
             grafikSatiri.Rows.Add(new TablePanelRow(TablePanelEntityStyle.Relative, 1F));
-            grafikSatiri.Controls.AddRange(new Control[] { _panelGelir, _panelTurler, _panelHafta });
-            grafikSatiri.SetCell(_panelGelir, 0, 0);
+            grafikSatiri.Controls.AddRange(new Control[] { _panelGenis, _panelTurler, _panelHafta });
+            grafikSatiri.SetCell(_panelGenis, 0, 0);
             grafikSatiri.SetCell(_panelTurler, 0, 1);
             grafikSatiri.SetCell(_panelHafta, 0, 2);
 
             tablo.Controls.AddRange(new Control[]
             {
-                _lblSelam, _lblTarih, _kartRandevu, _kartMusteri, _kartHayvan, _kartAsi,
+                _lblSelam, _lblTarih, _kartRandevu, _kartIkinci, _kartHayvan, _kartAsi,
                 grafikSatiri, _panelRandevular, _panelAsilar,
             });
 
             tablo.SetCell(_lblSelam, 0, 0); tablo.SetColumnSpan(_lblSelam, 4);
             tablo.SetCell(_lblTarih, 1, 0); tablo.SetColumnSpan(_lblTarih, 4);
             tablo.SetCell(_kartRandevu, 2, 0);
-            tablo.SetCell(_kartMusteri, 2, 1);
+            tablo.SetCell(_kartIkinci, 2, 1);
             tablo.SetCell(_kartHayvan, 2, 2);
             tablo.SetCell(_kartAsi, 2, 3);
             tablo.SetCell(grafikSatiri, 3, 0); tablo.SetColumnSpan(grafikSatiri, 4);
@@ -148,23 +186,30 @@ namespace VeterinerKlinigiOtomasyonu
         public override void Yenile()
         {
             _lblSelam.Text = $"{Selamlama()}, {Oturum.AktifPersonel?.Ad}";
-            _lblTarih.Text = DateTime.Today.ToString("d MMMM yyyy, dddd") + "  ·  Kliniğinizin bugünkü özeti";
+            _lblTarih.Text = DateTime.Today.ToString("d MMMM yyyy, dddd") + "  ·  " +
+                             (_veterinerGorunumu ? "Bugünkü çalışma özetiniz" : "Kliniğinizin bugünkü özeti");
 
             try
             {
                 List<Randevu> bugunkuler = _randevuServisi.GunlukListele(DateTime.Today);
+                if (_veterinerGorunumu)   // veteriner sadece kendi randevularını görür
+                    bugunkuler = bugunkuler.Where(r => r.PersonelId == _benimId).ToList();
                 List<Asi> yaklasanAsilar = _asiServisi.YaklasanAsilar(YaklasanAsiGunSayisi);
 
+                var ayBasi = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
                 _bekleyenRandevu = bugunkuler.Count(r => r.Durum == RandevuDurumu.Bekliyor);
-                _musteriSayisi = _musteriServisi.Listele().Count;
+                _ikinciSayi = _veterinerGorunumu
+                    ? _muayeneServisi.PersonelinMuayeneSayisi(_benimId, ayBasi, ayBasi.AddMonths(1))
+                    : _musteriServisi.Listele().Count;
                 _hayvanSayisi = _hayvanServisi.Listele().Count;
                 _yaklasanAsi = yaklasanAsilar.Count;
 
                 // Sayılar sayfa göründükten sonra 0'dan sayarak gelecek (GorunurOldu).
-                foreach (IstatistikKarti kart in new[] { _kartRandevu, _kartMusteri, _kartHayvan, _kartAsi })
+                foreach (IstatistikKarti kart in new[] { _kartRandevu, _kartIkinci, _kartHayvan, _kartAsi })
                     kart.Deger = "0";
 
-                GelirGrafiginiDoldur();
+                if (_grafikGelir != null) GelirGrafiginiDoldur();
+                if (_siradaki != null) SiradakiHastayiGoster(bugunkuler);
                 TurGrafiginiDoldur();
                 HaftaGrafiginiDoldur();
 
@@ -177,6 +222,9 @@ namespace VeterinerKlinigiOtomasyonu
                     Veteriner = r.Personel.AdSoyad,
                     Durum = Metinler.Durum(r.Durum),
                 }).ToList();
+                // Veteriner zaten kendisi; o sütuna gerek yok.
+                var veterinerSutunu = ((GridView)_gridRandevular.MainView).Columns["Veteriner"];
+                if (veterinerSutunu != null) veterinerSutunu.Visible = !_veterinerGorunumu;
 
                 _gridAsilar.DataSource = yaklasanAsilar.Select(a => new
                 {
@@ -204,7 +252,7 @@ namespace VeterinerKlinigiOtomasyonu
         public override void GorunurOldu()
         {
             _kartRandevu.SayiyiGoster(_bekleyenRandevu);
-            _kartMusteri.SayiyiGoster(_musteriSayisi);
+            _kartIkinci.SayiyiGoster(_ikinciSayi);
             _kartHayvan.SayiyiGoster(_hayvanSayisi);
             _kartAsi.SayiyiGoster(_yaklasanAsi);
 
@@ -214,12 +262,90 @@ namespace VeterinerKlinigiOtomasyonu
                 _grafiklerIlkKezGosteriliyor = false;
                 return;
             }
-            _grafikGelir.Animate();
+            _grafikGelir?.Animate();
             _grafikTurler.Animate();
             _grafikHafta.Animate();
         }
 
         private void SayfayaGit(string anahtar) => (FindForm() as AnaForm)?.SayfayaGit(anahtar);
+
+        /// <summary>Bir işlem kaydedildikten sonra: ana sayfayı tazele, animasyonları oynat, bildirim göster.</summary>
+        private void KayittanSonra(string baslik, string mesaj)
+        {
+            Yenile();
+            GorunurOldu();
+            Bildirim.Goster(this, baslik, mesaj, BildirimTuru.Basarili);
+        }
+
+        // ================= Veteriner: Sıradaki Hasta =================
+
+        private void SiradakiHastayiGoster(List<Randevu> bugunkuler)
+        {
+            List<Randevu> bekleyenler = bugunkuler
+                .Where(r => r.Durum == RandevuDurumu.Bekliyor)
+                .OrderBy(r => r.TarihSaat)
+                .ToList();
+            _siradakiRandevu = bekleyenler.FirstOrDefault();
+            _siradaki!.Goster(_siradakiRandevu, bekleyenler.ElementAtOrDefault(1));
+            _panelGenis.Aciklama = bekleyenler.Count > 0 ? $"{bekleyenler.Count} bekleyen hasta" : "";
+        }
+
+        /// <summary>Muayene formu randevu bilgileriyle açılır; kaydedilince randevu "Tamamlandı" olur.</summary>
+        private void MuayeneyeBasla(Randevu randevu)
+        {
+            using var form = new MuayeneDuzenleForm(null, randevu);
+            if (form.ShowDialog(FindForm()) == DialogResult.OK)
+                KayittanSonra("Muayene kaydedildi", $"{randevu.Hayvan.Ad} için muayene girildi, randevu tamamlandı.");
+        }
+
+        // ================= Sekreter: Hızlı İşlemler =================
+
+        /// <summary>Resepsiyonun en sık yaptığı dört işlem için 2x2 kısayol kutucukları.</summary>
+        private Control HizliIslemlerOlustur()
+        {
+            var tablo = new TablePanel { Margin = Padding.Empty };
+            tablo.Columns.AddRange(new[]
+            {
+                new TablePanelColumn(TablePanelEntityStyle.Relative, 1F),
+                new TablePanelColumn(TablePanelEntityStyle.Relative, 1F),
+            });
+            tablo.Rows.AddRange(new[]
+            {
+                new TablePanelRow(TablePanelEntityStyle.Relative, 1F),
+                new TablePanelRow(TablePanelEntityStyle.Relative, 1F),
+            });
+
+            var islemler = new (string Baslik, string Aciklama, DevExpress.Utils.Svg.SvgImage Ikon, Color Renk, Func<Form> Form, string Mesaj)[]
+            {
+                ("Yeni Müşteri", "Hayvan sahibi kaydı", Ikonlar.Musteriler, Renkler.KartMavi,
+                    () => new MusteriDuzenleForm(null), "Yeni müşteri kaydedildi."),
+                ("Yeni Hayvan", "Hasta kaydı aç", Ikonlar.Hayvanlar, Renkler.KartMor,
+                    () => new HayvanDuzenleForm(null), "Yeni hasta kaydedildi."),
+                ("Yeni Randevu", "Takvime randevu ekle", Ikonlar.Randevular, Renkler.KartTurkuaz,
+                    () => new RandevuDuzenleForm(null), "Randevu oluşturuldu."),
+                ("Aşı Kaydı", "Yapılan aşıyı işle", Ikonlar.Asilar, Renkler.KartTuruncu,
+                    () => new AsiDuzenleForm(null), "Aşı kaydedildi."),
+            };
+
+            for (int i = 0; i < islemler.Length; i++)
+            {
+                var islem = islemler[i];
+                var kutu = new RaporSecenegi(islem.Baslik, islem.Aciklama, islem.Ikon, islem.Renk)
+                {
+                    Dock = DockStyle.Fill,
+                    Margin = new Padding(this.Olcekle(4)),
+                };
+                kutu.Click += (_, _) =>
+                {
+                    using Form form = islem.Form();
+                    if (form.ShowDialog(FindForm()) == DialogResult.OK)
+                        KayittanSonra("Kaydedildi", islem.Mesaj);
+                };
+                tablo.Controls.Add(kutu);
+                tablo.SetCell(kutu, i / 2, i % 2);
+            }
+            return tablo;
+        }
 
         // ================= Aylık gelir: yumuşak çizgili alan grafiği =================
 
@@ -266,7 +392,7 @@ namespace VeterinerKlinigiOtomasyonu
         private void GelirGrafiginiDoldur()
         {
             List<AylikTutar> aylar = _muayeneServisi.AylikGelir(GelirAySayisi);
-            Series seri = _grafikGelir.Series[0];
+            Series seri = _grafikGelir!.Series[0];
             seri.Points.Clear();
             foreach (AylikTutar ay in aylar)
                 seri.Points.Add(new SeriesPoint(ay.Ay.ToString("MMM"), (double)ay.Tutar));
@@ -276,7 +402,7 @@ namespace VeterinerKlinigiOtomasyonu
             string degisim = gecenAy > 0
                 ? $"  ·  geçen aya göre {(buAy >= gecenAy ? "▲" : "▼")} %{Math.Abs((buAy - gecenAy) / gecenAy * 100):0}"
                 : "";
-            _panelGelir.Aciklama = $"Bu ay {buAy:c0}{degisim}";
+            _panelGenis.Aciklama = $"Bu ay {buAy:c0}{degisim}";
         }
 
         // ================= Hasta dağılımı: halka (doughnut) grafik =================
@@ -399,6 +525,8 @@ namespace VeterinerKlinigiOtomasyonu
             // Haftanın başı: pazartesi
             DateTime haftaBasi = DateTime.Today.AddDays(-(((int)DateTime.Today.DayOfWeek + 6) % 7));
             List<Randevu> randevular = _randevuServisi.TarihAraligindaListele(haftaBasi, haftaBasi.AddDays(7));
+            if (_veterinerGorunumu)
+                randevular = randevular.Where(r => r.PersonelId == _benimId).ToList();
 
             int enCok = 0;
             foreach (Series seri in _grafikHafta.Series)
@@ -420,7 +548,7 @@ namespace VeterinerKlinigiOtomasyonu
             diyagram.AxisY.NumericScaleOptions.AutoGrid = enCok > 6;
             diyagram.AxisY.NumericScaleOptions.GridSpacing = 1;
 
-            _panelHafta.Aciklama = $"{randevular.Count} randevu";
+            _panelHafta.Aciklama = $"{randevular.Count} randevu{(_veterinerGorunumu ? "nuz" : "")}";
         }
 
         // ================= Yardımcılar =================

@@ -73,6 +73,8 @@ namespace VeterinerKlinigiOtomasyonu.Business
         }
 
         /// <summary>override: Personelleri ada göre sıralı getirir.</summary>
+        protected override Yetki? DegistirmeYetkisi => Yetki.PersonelYonetimi;
+
         public override List<Personel> Listele()
         {
             return base.Listele().OrderBy(p => p.Ad).ThenBy(p => p.Soyad).ToList();

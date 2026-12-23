@@ -59,7 +59,8 @@ namespace VeterinerKlinigiOtomasyonu
             _ayarlar = new Panel { BackColor = Color.Transparent };
 
             SecenekEkle(RaporTuru.Randevu, "Randevu Listesi", "Tarih aralığındaki randevular", Ikonlar.Randevular, Renkler.KartTurkuaz);
-            SecenekEkle(RaporTuru.Gelir, "Muayene ve Gelir", "Veterinere göre ücret toplamları", Ikonlar.Gelir, Renkler.KartMavi);
+            if (Oturum.Yetkisi(Yetki.GelirGoruntuleme))   // gelir raporu sadece yetkisi olana görünür
+                SecenekEkle(RaporTuru.Gelir, "Muayene ve Gelir", "Veterinere göre ücret toplamları", Ikonlar.Gelir, Renkler.KartMavi);
             SecenekEkle(RaporTuru.AsiTakvimi, "Aşı Takvimi", "Sonraki dozu gelen aşılar", Ikonlar.Asilar, Renkler.KartTuruncu);
             SecenekEkle(RaporTuru.HastaGecmisi, "Hasta Geçmişi", "Bir hastanın muayene ve aşıları", Ikonlar.Gecmis, Renkler.KartMor);
 

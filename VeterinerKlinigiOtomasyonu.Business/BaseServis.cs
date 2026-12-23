@@ -11,6 +11,7 @@ namespace VeterinerKlinigiOtomasyonu.Business
     /// - abstract Dogrula(...)      : Her servis kendi kurallarını yazmak ZORUNDA.
     /// - virtual  SilmeKontrolu(...) : İsteyen servis override eder, istemeyen etmez.
     /// - virtual  Listele()          : İlişkili verileri (Include) getirmek isteyen servis override eder.
+    /// - virtual  DegistirmeYetkisi  : Ekle/Güncelle/Sil için rol yetkisi isteyen servis override eder.
     ///
     /// Her işlem kendi DbContext'ini açar ve işi bitince kapatır (using).
     /// WinForms uygulamalarında önerilen, sorunsuz yöntem budur.
@@ -18,6 +19,19 @@ namespace VeterinerKlinigiOtomasyonu.Business
     public abstract class BaseServis<T> where T : BaseEntity
     {
         protected VeterinerKlinigiContext ContextOlustur() => new VeterinerKlinigiContext();
+
+        /// <summary>
+        /// Bu servisteki kayıtları değiştirmek (ekle / güncelle / sil) için gereken yetki.
+        /// null: herkes yapabilir. Örn. MuayeneServisi bunu override edip MuayeneKaydi döner.
+        /// </summary>
+        protected virtual Yetki? DegistirmeYetkisi => null;
+
+        /// <summary>Yetki gerekiyorsa giriş yapan kişide olup olmadığını kontrol eder.</summary>
+        protected void YetkiKontrolu()
+        {
+            if (DegistirmeYetkisi is Yetki yetki)
+                Oturum.YetkiGerekli(yetki);
+        }
 
         public virtual List<T> Listele()
         {
@@ -34,6 +48,7 @@ namespace VeterinerKlinigiOtomasyonu.Business
         public virtual void Ekle(T varlik)
         {
             ArgumentNullException.ThrowIfNull(varlik);
+            YetkiKontrolu();
 
             using var context = ContextOlustur();
             Dogrula(varlik, context, yeniKayit: true);
@@ -45,6 +60,7 @@ namespace VeterinerKlinigiOtomasyonu.Business
             ArgumentNullException.ThrowIfNull(varlik);
             if (varlik.Id <= 0)
                 throw new DogrulamaException("Güncellenecek kayıt seçilmedi.");
+            YetkiKontrolu();
 
             using var context = ContextOlustur();
             Dogrula(varlik, context, yeniKayit: false);
@@ -54,6 +70,7 @@ namespace VeterinerKlinigiOtomasyonu.Business
         /// <summary>Kaydı pasif yapar (soft delete). Önce SilmeKontrolu çalışır.</summary>
         public virtual void Sil(int id)
         {
+            YetkiKontrolu();
             using var context = ContextOlustur();
             SilmeKontrolu(id, context);
             new Repository<T>(context).Sil(id);

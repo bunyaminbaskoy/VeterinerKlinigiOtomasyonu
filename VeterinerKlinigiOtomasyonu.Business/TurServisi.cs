@@ -8,6 +8,8 @@ namespace VeterinerKlinigiOtomasyonu.Business
     public class TurServisi : BaseServis<Tur>
     {
         /// <summary>override: Türleri aktif hayvanlarıyla getirir (her türde kaç hayvan var görünsün diye).</summary>
+        protected override Yetki? DegistirmeYetkisi => Yetki.TurYonetimi;
+
         public override List<Tur> Listele()
         {
             using var context = ContextOlustur();

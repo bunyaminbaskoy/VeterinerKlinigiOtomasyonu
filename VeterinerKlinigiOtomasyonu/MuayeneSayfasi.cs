@@ -30,6 +30,9 @@ namespace VeterinerKlinigiOtomasyonu
         {
         }
 
+        /// <summary>override: Sekreter muayeneleri görür ama ekleyemez/düzenleyemez (tıbbi kayıt).</summary>
+        protected override bool DuzenlenebilirMi => Oturum.Yetkisi(Yetki.MuayeneKaydi);
+
         protected override List<MuayeneSatiri> Yukle()
         {
             return _servis.Listele()
@@ -51,9 +54,12 @@ namespace VeterinerKlinigiOtomasyonu
             ucret.DisplayFormat.FormatString = "c2";            // tr-TR: ₺750,00
             ucret.AppearanceCell.Font = new Font("Segoe UI Semibold", 9.75F);
 
-            // Liste altında toplam ücret (footer).
-            Gorunum.OptionsView.ShowFooter = true;
-            ucret.Summary.Add(DevExpress.Data.SummaryItemType.Sum, nameof(MuayeneSatiri.Ucret), "{0:c2}");
+            // Liste altında toplam ücret (footer). Toplam gelir sayıldığı için sadece gelir yetkisi olana görünür.
+            if (Oturum.Yetkisi(Yetki.GelirGoruntuleme))
+            {
+                Gorunum.OptionsView.ShowFooter = true;
+                ucret.Summary.Add(DevExpress.Data.SummaryItemType.Sum, nameof(MuayeneSatiri.Ucret), "{0:c2}");
+            }
 
             tarih.Width = 135;
             Gorunum.Columns[nameof(MuayeneSatiri.Hayvan)].Width = 160;

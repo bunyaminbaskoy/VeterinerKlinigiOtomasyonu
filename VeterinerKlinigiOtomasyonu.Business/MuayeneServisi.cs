@@ -7,6 +7,9 @@ namespace VeterinerKlinigiOtomasyonu.Business
     /// <summary>Muayene kayıtları ve ücret hesapları.</summary>
     public class MuayeneServisi : BaseServis<Muayene>
     {
+        /// <summary>override: Muayene ekleme/düzenleme/silme sadece yetkisi olan rollere açıktır.</summary>
+        protected override Yetki? DegistirmeYetkisi => Yetki.MuayeneKaydi;
+
         public override List<Muayene> Listele()
         {
             using var context = ContextOlustur();
@@ -22,6 +25,7 @@ namespace VeterinerKlinigiOtomasyonu.Business
         public void RandevudanEkle(Muayene muayene, int randevuId)
         {
             ArgumentNullException.ThrowIfNull(muayene);
+            YetkiKontrolu();
 
             using var context = ContextOlustur();
             Randevu randevu = context.Randevular.FirstOrDefault(r => r.Id == randevuId && r.AktifMi)
@@ -48,9 +52,10 @@ namespace VeterinerKlinigiOtomasyonu.Business
                 .ToList();
         }
 
-        /// <summary>İki tarih arasındaki muayeneler (gelir raporu için), tarihe göre sıralı.</summary>
+        /// <summary>İki tarih arasındaki muayeneler (gelir raporu için), tarihe göre sıralı. Sadece yönetici.</summary>
         public List<Muayene> TarihAraligindaListele(DateTime baslangic, DateTime bitis)
         {
+            Oturum.YetkiGerekli(Yetki.GelirGoruntuleme);
             using var context = ContextOlustur();
             return IliskileriyleSorgu(context)
                 .Where(m => m.Tarih >= baslangic && m.Tarih < bitis)
@@ -58,9 +63,18 @@ namespace VeterinerKlinigiOtomasyonu.Business
                 .ToList();
         }
 
+        /// <summary>Bir veterinerin iki tarih arasında yaptığı muayene sayısı (veteriner ana sayfası için).</summary>
+        public int PersonelinMuayeneSayisi(int personelId, DateTime baslangic, DateTime bitis)
+        {
+            using var context = ContextOlustur();
+            return new Repository<Muayene>(context).Sorgu()
+                .Count(m => m.AktifMi && m.PersonelId == personelId && m.Tarih >= baslangic && m.Tarih < bitis);
+        }
+
         /// <summary>İki tarih arasındaki muayenelerin toplam ücreti (rapor için).</summary>
         public decimal ToplamUcret(DateTime baslangic, DateTime bitis)
         {
+            Oturum.YetkiGerekli(Yetki.GelirGoruntuleme);
             using var context = ContextOlustur();
             return new Repository<Muayene>(context).Sorgu()
                 .Where(m => m.AktifMi && m.Tarih >= baslangic && m.Tarih < bitis)
@@ -73,6 +87,7 @@ namespace VeterinerKlinigiOtomasyonu.Business
         /// </summary>
         public List<AylikTutar> AylikGelir(int aySayisi)
         {
+            Oturum.YetkiGerekli(Yetki.GelirGoruntuleme);
             var buAy = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
             DateTime baslangic = buAy.AddMonths(-(aySayisi - 1));
 

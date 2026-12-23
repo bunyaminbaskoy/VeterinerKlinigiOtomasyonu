@@ -13,6 +13,9 @@ namespace VeterinerKlinigiOtomasyonu
         /// <summary>Sağdaki ana işlem düğmesi. Tıklanınca ne olacağını sayfa belirler.</summary>
         public SimpleButton Dugme { get; }
 
+        /// <summary>Ana düğmenin soluna eklenen ek kontrol (örn. filtre düğmesi). Yoksa null.</summary>
+        private Control? _ekKontrol;
+
         public SayfaBasligi(string baslik, string aciklama, SvgImage ikon, string dugmeMetni, SvgImage? dugmeIkonu = null)
         {
             BackColor = Color.Transparent;
@@ -47,6 +50,18 @@ namespace VeterinerKlinigiOtomasyonu
         {
             base.OnResize(e);
             Dugme.Location = new Point(Width - Dugme.Width - this.Olcekle(8), this.Olcekle(14));
+            if (_ekKontrol != null)
+                _ekKontrol.Location = new Point(Dugme.Left - _ekKontrol.Width - this.Olcekle(12), Dugme.Top);
+        }
+
+        /// <summary>Ana düğmenin soluna, aynı yükseklikte ek bir kontrol yerleştirir.</summary>
+        public void EkKontrolEkle(Control kontrol)
+        {
+            _ekKontrol = kontrol;
+            kontrol.Height = Dugme.Height;
+            Controls.Add(kontrol);
+            kontrol.BringToFront();
+            OnResize(EventArgs.Empty);
         }
     }
 }

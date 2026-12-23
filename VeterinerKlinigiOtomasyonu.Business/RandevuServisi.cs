@@ -40,6 +40,10 @@ namespace VeterinerKlinigiOtomasyonu.Business
         /// </summary>
         public void DurumGuncelle(int randevuId, RandevuDurumu yeniDurum)
         {
+            // Randevuyu "tamamlandı" yapmak muayene yapıldı demektir: muayene yetkisi gerekir.
+            if (yeniDurum == RandevuDurumu.Tamamlandi)
+                Oturum.YetkiGerekli(Yetki.MuayeneKaydi);
+
             using var context = ContextOlustur();
             var repo = new Repository<Randevu>(context);
             Randevu randevu = repo.Getir(randevuId)

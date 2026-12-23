@@ -3,6 +3,7 @@ using DevExpress.Utils.Svg;
 using DevExpress.XtraBars;
 using DevExpress.XtraBars.FluentDesignSystem;
 using DevExpress.XtraEditors;
+using VeterinerKlinigiOtomasyonu.Business;
 
 namespace VeterinerKlinigiOtomasyonu
 {
@@ -96,12 +97,16 @@ namespace VeterinerKlinigiOtomasyonu
             yanMenu.BolumEkle("Analiz");
             MenuOgesi("Raporlar", Ikonlar.Raporlar, "Raporlar", () => new RaporSayfasi());
 
-            // Role göre menü: Yönetim bölümünü sadece yönetici görür.
-            if (Oturum.YoneticiMi)
+            // Role göre menü: Yönetim sayfaları sadece yetkisi olana görünür (YetkiPolitikasi tablosu).
+            bool personelYetkisi = Oturum.Yetkisi(Yetki.PersonelYonetimi);
+            bool turYetkisi = Oturum.Yetkisi(Yetki.TurYonetimi);
+            if (personelYetkisi || turYetkisi)
             {
                 yanMenu.BolumEkle("Yönetim");
-                MenuOgesi("Personeller", Ikonlar.Personeller, "Personeller", () => new PersonelSayfasi());
-                MenuOgesi("Hayvan Türleri", Ikonlar.Turler, "Turler", () => new TurSayfasi());
+                if (personelYetkisi)
+                    MenuOgesi("Personeller", Ikonlar.Personeller, "Personeller", () => new PersonelSayfasi());
+                if (turYetkisi)
+                    MenuOgesi("Hayvan Türleri", Ikonlar.Turler, "Turler", () => new TurSayfasi());
             }
 
             yanMenu.ProfilDugmesiEkle(Ikonlar.SifreDegistir, "Şifre Değiştir", SifreDegistir);

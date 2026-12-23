@@ -100,6 +100,15 @@ namespace VeterinerKlinigiOtomasyonu
 
             Controls.Add(_kart);
             Controls.Add(ust);
+
+            // Giriş yapan kişinin bu kayıtları değiştirme yetkisi yoksa sayfa "salt okunur" açılır:
+            // Yeni / Düzenle / Sil düğmeleri hiç görünmez, liste sadece incelenir.
+            if (!DuzenlenebilirMi)
+            {
+                ust.Dugme.Visible = false;
+                _btnDuzenle.Visible = false;
+                _btnSil.Visible = false;
+            }
         }
 
         // ================= Alt sınıfların dolduracağı kısımlar =================
@@ -118,6 +127,12 @@ namespace VeterinerKlinigiOtomasyonu
 
         /// <summary>Silme onayında gösterilecek soru (örn. "Ali Yılmaz silinsin mi?").</summary>
         protected abstract string SilmeSorusu(TSatir satir);
+
+        /// <summary>
+        /// Giriş yapan kişi bu sayfadaki kayıtları ekleyip düzenleyebilir mi? Varsayılan: evet.
+        /// Rolle sınırlı sayfalar (örn. Muayeneler) override edip Oturum.Yetkisi(...) döner.
+        /// </summary>
+        protected virtual bool DuzenlenebilirMi => true;
 
         /// <summary>Sütun genişlikleri, biçimleri vb. Liste ilk dolduğunda bir kez çağrılır.</summary>
         protected virtual void SutunlariAyarla()
@@ -159,6 +174,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         private void YeniTikla()
         {
+            if (!DuzenlenebilirMi) return;
             int? yeniId = YeniKayit();
             if (yeniId.HasValue)
             {
@@ -169,7 +185,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         private void DuzenleTikla()
         {
-            if (SeciliSatir is not { } satir) return;
+            if (!DuzenlenebilirMi || SeciliSatir is not { } satir) return;
             if (Duzenle(satir.Id))
             {
                 ListeyiYukle(satir.Id);
@@ -179,7 +195,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         private void SilTikla()
         {
-            if (SeciliSatir is not { } satir) return;
+            if (!DuzenlenebilirMi || SeciliSatir is not { } satir) return;
 
             var cevap = XtraMessageBox.Show(SilmeSorusu(satir), "Silme Onayı",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
@@ -212,7 +228,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         private void KayitSayisiniGuncelle()
         {
-            _kart.Aciklama = $"{Gorunum.DataRowCount} {_kayitBirimi}";
+            _kart.Aciklama = $"{Gorunum.DataRowCount} {_kayitBirimi}" + (DuzenlenebilirMi ? "" : "  ·  yalnızca görüntüleme");
         }
 
         private SimpleButton AracDugmesi(string metin, SvgImage ikon)

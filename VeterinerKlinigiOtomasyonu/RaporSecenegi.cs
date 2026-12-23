@@ -79,10 +79,12 @@ namespace VeterinerKlinigiOtomasyonu
             using var baslikFontu = new Font("Segoe UI Semibold", 10F);
             using var aciklamaFontu = new Font("Segoe UI", 8.5F);
             var flags = TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding;
+            // Yazılar dikeyde ortalanır; kutucuk hangi yükseklikte kullanılırsa kullanılsın düzgün durur.
+            int orta = Height / 2;
             TextRenderer.DrawText(g, Text, baslikFontu,
-                new Rectangle(x, this.Olcekle(12), Width - x - this.Olcekle(8), this.Olcekle(20)), yazi, flags);
+                new Rectangle(x, orta - this.Olcekle(20), Width - x - this.Olcekle(8), this.Olcekle(20)), yazi, flags);
             TextRenderer.DrawText(g, _aciklama, aciklamaFontu,
-                new Rectangle(x, this.Olcekle(33), Width - x - this.Olcekle(8), this.Olcekle(18)), soluk, flags);
+                new Rectangle(x, orta + this.Olcekle(1), Width - x - this.Olcekle(8), this.Olcekle(18)), soluk, flags);
         }
 
         protected override void Dispose(bool disposing)

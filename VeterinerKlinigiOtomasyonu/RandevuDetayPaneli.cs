@@ -20,6 +20,14 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly SimpleButton _btnIptal;
         private readonly SimpleButton _btnDuzenle;
 
+        /// <summary>
+        /// "Tamamla" (muayene kaydı) bu kullanıcıya açık mı? Sekreterde kapalıdır;
+        /// düğme pasif görünür ve üzerine gelince nedeni yazar.
+        /// </summary>
+        [System.ComponentModel.Browsable(false)]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public bool TamamlayabilirMi { get; init; } = true;
+
         public event Action? TamamlaTiklandi;
         public event Action? IptalTiklandi;
         public event Action? DuzenleTiklandi;
@@ -89,7 +97,9 @@ namespace VeterinerKlinigiOtomasyonu
 
             // Sadece bekleyen randevu üzerinde işlem yapılabilir (iş kuralı).
             bool bekliyor = randevu.Durum == RandevuDurumu.Bekliyor;
-            _btnTamamla.Enabled = _btnIptal.Enabled = _btnDuzenle.Enabled = bekliyor;
+            _btnIptal.Enabled = _btnDuzenle.Enabled = bekliyor;
+            _btnTamamla.Enabled = bekliyor && TamamlayabilirMi;
+            _btnTamamla.ToolTip = TamamlayabilirMi ? "" : "Muayene kaydını veteriner hekim girer.";
             PerformLayout();
         }
 
