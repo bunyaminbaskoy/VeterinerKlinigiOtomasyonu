@@ -17,11 +17,15 @@ namespace VeterinerKlinigiOtomasyonu
     ///   sabittir. Sadece "asıl kaydetme" adımı (abstract Kaydet) alt sınıflara bırakılmıştır.
     /// - Business katmanından gelen DogrulamaException'daki AlanAdi'na bakarak hatalı kutuyu
     ///   kırmızı ünlemle işaretler (örn. AlanAdi = "Telefon" ise telefon kutusu).
+    /// - Kaydetmeden önce alt sınıflar isterse beklenebilir (async) bir kontrol yapabilir
+    ///   (KaydetmedenOnceAsync, "hook" metot). Örn. muayenede yapay zeka ile ilaç güvenlik kontrolü.
     /// </summary>
     public abstract class BaseDuzenleForm : XtraForm
     {
         private readonly Dictionary<string, BaseEdit> _alanlar = new();
         private readonly List<Control[]> _satirlar = new();
+        private readonly Dictionary<Control, Func<int, int>> _serbestSatirlar = new();   // kontrol → genişliğe göre yükseklik
+        private bool _kaydediliyor;
         private readonly DXErrorProvider _hataSaglayici = new();
         private readonly IkonRozeti _rozet;
         private readonly LabelControl _lblBaslik;
@@ -108,6 +112,27 @@ namespace VeterinerKlinigiOtomasyonu
             }
             _satirlar.Add(satir.ToArray());
         }
+
+        /// <summary>
+        /// Tam genişlikte, etiketsiz bir satır ekler (örn. uyarı kartı). Yüksekliği içeriğe göre değişebilir:
+        /// yukseklik fonksiyonu verilen genişlikte kaç piksel gerektiğini döner; 0 dönerse satır gizlenir.
+        /// İçerik değişince YerlesimiYenile çağrılmalıdır.
+        /// </summary>
+        protected void SerbestSatirEkle(Control kontrol, Func<int, int> yukseklik)
+        {
+            _serbestSatirlar[kontrol] = yukseklik;
+            Controls.Add(kontrol);
+            _satirlar.Add(new[] { kontrol });
+        }
+
+        /// <summary>Alanları yeniden dizer (örn. bir kartın yüksekliği değiştiğinde).</summary>
+        protected void YerlesimiYenile()
+        {
+            if (IsHandleCreated && !IsDisposed) YerlesimiYap();
+        }
+
+        /// <summary>Kaydet düğmesi (alt sınıflar uzun süren kontrollerde metnini değiştirebilir).</summary>
+        protected SimpleButton KaydetDugmesi => _btnKaydet;
 
         /// <summary>Modern görünümlü tek satırlık metin kutusu.</summary>
         protected TextEdit MetinKutusu(string ipucu = "", int maksimumUzunluk = 0)
@@ -230,11 +255,20 @@ namespace VeterinerKlinigiOtomasyonu
         /// </summary>
         protected abstract void Kaydet();
 
-        private void KaydetTikla()
+        /// <summary>
+        /// Kaydetmeden hemen önce çalışan, isteğe bağlı adım ("hook"). Varsayılanı hiçbir şey yapmaz.
+        /// Alt sınıf override ederek beklenebilir bir kontrol yapabilir; false dönerse kayıt yapılmaz.
+        /// </summary>
+        protected virtual Task<bool> KaydetmedenOnceAsync() => Task.FromResult(true);
+
+        private async void KaydetTikla()
         {
+            if (_kaydediliyor) return;   // kontrol sürerken ikinci tıklamayı yok say
             HatalariTemizle();
+            _kaydediliyor = true;
             try
             {
+                if (!await KaydetmedenOnceAsync() || IsDisposed) return;
                 Kaydet();
                 DialogResult = DialogResult.OK;   // pencere kapanır
             }
@@ -246,6 +280,10 @@ namespace VeterinerKlinigiOtomasyonu
             {
                 XtraMessageBox.Show("Kayıt yapılamadı.\n\nAyrıntı: " + (ex.InnerException?.Message ?? ex.Message),
                     "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _kaydediliyor = false;
             }
         }
 
@@ -291,6 +329,16 @@ namespace VeterinerKlinigiOtomasyonu
             int y = _rozet.Bottom + this.Olcekle(26);
             foreach (Control[] satir in _satirlar)
             {
+                if (satir.Length == 1 && _serbestSatirlar.TryGetValue(satir[0], out Func<int, int>? yukseklikHesapla))
+                {
+                    int h = yukseklikHesapla(genislik);
+                    satir[0].Visible = h > 0;
+                    if (h <= 0) continue;
+                    satir[0].Bounds = new Rectangle(kenar, y, genislik, h);
+                    y += h + bosluk;
+                    continue;
+                }
+
                 int alanSayisi = satir.Length / 2;
                 int alanGenisligi = (genislik - (alanSayisi - 1) * bosluk) / alanSayisi;
                 int satirYuksekligi = 0;

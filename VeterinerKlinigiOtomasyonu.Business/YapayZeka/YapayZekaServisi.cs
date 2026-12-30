@@ -38,16 +38,26 @@ namespace VeterinerKlinigiOtomasyonu.Business.YapayZeka
         /// <summary>
         /// Şikâyeti, hastanın türü, yaşı, kilosu, geçmiş muayeneleri ve aşılarıyla birlikte değerlendirir.
         /// haricMuayeneId: düzenlenen muayenenin kendisi geçmişte tekrar görünmesin diye.
+        /// fotograf: isteğe bağlı yara / deri / göz fotoğrafı; model görüntüyü de yorumlar.
         /// </summary>
         public Task<MuayeneDegerlendirmesi> MuayeneDegerlendirAsync(int hayvanId, string sikayet,
                                                                     int? haricMuayeneId = null,
-                                                                    CancellationToken iptal = default)
+                                                                    CancellationToken iptal = default,
+                                                                    Gorsel? fotograf = null)
         {
             Oturum.YetkiGerekli(Yetki.MuayeneKaydi);   // klinik karar desteği sadece muayene yapabilenlere
             if (hayvanId <= 0)
                 throw new DogrulamaException(nameof(Muayene.HayvanId), "Önce hastayı seçiniz.");
-            if (string.IsNullOrWhiteSpace(sikayet) || sikayet.Trim().Length < 5)
-                throw new DogrulamaException(nameof(Muayene.Sikayet), "Değerlendirme için şikâyeti biraz daha ayrıntılı yazınız.");
+            if (fotograf != null) GorseliDogrula(fotograf);
+
+            sikayet = (sikayet ?? "").Trim();
+            if (sikayet.Length < 5)
+            {
+                // Fotoğraf varsa şikâyet yazılmadan da değerlendirilebilir.
+                if (fotograf == null)
+                    throw new DogrulamaException(nameof(Muayene.Sikayet), "Değerlendirme için şikâyeti biraz daha ayrıntılı yazınız.");
+                sikayet = "Şikâyet yazılmadı; eklenen fotoğrafa göre değerlendir.";
+            }
 
             string talimat =
                 "Sen bir veteriner kliniğinde hekime yardımcı olan klinik karar destek asistanısın. " +
@@ -57,10 +67,16 @@ namespace VeterinerKlinigiOtomasyonu.Business.YapayZeka
                 "OlasiTanilar en olasıdan başlayarak 2-4 tanı içersin; Olasilik yalnızca Yüksek, Orta veya Düşük olsun. " +
                 "OnerilenTetkikler 2-5 kısa madde olsun. AcilUyarilar sadece gerçekten acil bir risk varsa dolsun, yoksa boş liste. " +
                 "TedaviOnerisi kısa bir başlangıç planı olsun; ilaç adı verirsen doz için 'hekim değerlendirmesine göre' de. " +
-                "Ozet tek cümle olsun. Markdown (**, #) kullanma.";
+                "Ozet tek cümle olsun. Markdown (**, #) kullanma. " +
+                (fotograf == null
+                    ? "Fotoğraf eklenmedi; GorselBulgu boş metin olsun."
+                    : "Hekim bir fotoğraf ekledi. GorselBulgu alanında fotoğrafta gördüklerini 1-3 cümleyle, nesnel bir " +
+                      "muayene bulgusu gibi tarif et (yer, renk, şekil, sınır, akıntı vb.) ve tanıları bu bulguyla birlikte değerlendir. " +
+                      "Fotoğraf bir hayvana ait değilse veya klinik olarak değerlendirilemiyorsa bunu GorselBulgu'da açıkça söyle.");
 
             var mesaj = new StringBuilder(HastaBilgisi(hayvanId, haricMuayeneId));
-            mesaj.AppendLine().Append("BUGÜNKÜ ŞİKÂYET: ").AppendLine(sikayet.Trim());
+            mesaj.AppendLine().Append("BUGÜNKÜ ŞİKÂYET: ").AppendLine(sikayet);
+            if (fotograf != null) mesaj.AppendLine("EK: Hekimin çektiği fotoğraf bu mesaja eklidir.");
 
             var sema = Nesne(
                 ("Ozet", Metin()),
@@ -70,9 +86,78 @@ namespace VeterinerKlinigiOtomasyonu.Business.YapayZeka
                     ("Gerekce", Metin())))),
                 ("OnerilenTetkikler", Liste(Metin())),
                 ("AcilUyarilar", Liste(Metin())),
-                ("TedaviOnerisi", Metin()));
+                ("TedaviOnerisi", Metin()),
+                ("GorselBulgu", Metin()));
 
-            return _model.JsonUretAsync<MuayeneDegerlendirmesi>(talimat, mesaj.ToString(), sema, iptal);
+            return _model.JsonUretAsync<MuayeneDegerlendirmesi>(talimat, mesaj.ToString(), sema, iptal,
+                fotograf == null ? null : new[] { fotograf });
+        }
+
+        /// <summary>Gönderilecek fotoğrafın türünü ve boyutunu kontrol eder.</summary>
+        private static void GorseliDogrula(Gorsel g)
+        {
+            string[] izinli = { "image/jpeg", "image/png", "image/webp" };
+            if (!izinli.Contains(g.MimeTipi))
+                throw new DogrulamaException("Fotoğraf JPEG, PNG veya WEBP biçiminde olmalıdır.");
+            if (g.Veri.Length == 0 || g.Veri.Length > EnBuyukGorsel)
+                throw new DogrulamaException("Fotoğraf boyutu en fazla 7 MB olabilir.");
+        }
+
+        private const int EnBuyukGorsel = 7 * 1024 * 1024;
+
+        // ================= İlaç Güvenlik Kontrolü =================
+
+        /// <summary>
+        /// Hekimin yazdığı tedavideki ilaçları hastanın türü, kilosu, yaşı ve geçmiş tanılarıyla karşılaştırır.
+        /// Türe özgü zehirlenmeler (kedide parasetamol gibi), kronik hastalıkla çelişen ilaçlar,
+        /// ilaç etkileşimleri ve bariz doz hataları için uyarı döner.
+        /// </summary>
+        public async Task<IlacKontrolu> IlacKontroluAsync(int hayvanId, string tedavi, string? tani = null,
+                                                          int? haricMuayeneId = null, CancellationToken iptal = default)
+        {
+            Oturum.YetkiGerekli(Yetki.MuayeneKaydi);
+            if (hayvanId <= 0)
+                throw new DogrulamaException(nameof(Muayene.HayvanId), "Önce hastayı seçiniz.");
+            if (string.IsNullOrWhiteSpace(tedavi))
+                throw new DogrulamaException(nameof(Muayene.Tedavi), "Kontrol edilecek bir tedavi yazılmadı.");
+
+            string talimat =
+                "Sen veteriner farmakolojisi konusunda uzman bir klinik eczacısın ve hekimin yazdığı tedaviyi kaydetmeden önce kontrol ediyorsun. " +
+                "Tedavideki ilaçları hastanın türü, kilosu, yaşı ve geçmiş tanılarıyla (özellikle böbrek, karaciğer, kalp hastalığı) karşılaştır. " +
+                "Türe özgü zehirlenmeleri mutlaka yakala (örneğin kedide parasetamol ve permetrin, köpek ve kedide ibuprofen/naproksen gibi insan ağrı kesicileri). " +
+                "İlaç-ilaç etkileşimlerine bak. Doz yazılmışsa hastanın kilosuna göre makul olup olmadığını değerlendir; bariz aşırı doz Kritik'tir. " +
+                "Seviye: hayati risk veya kesin kontrendikasyon = Kritik; doz ayarı, izlem veya göreli kontrendikasyon = Dikkat; faydalı küçük not = Bilgi. " +
+                "Yalnızca klinik olarak anlamlı uyarılar ver, genel bilgi verme ve uydurma. " +
+                "Metinde ilaç yoksa (sadece pansuman, kontrol, tetkik gibi) veya risk yoksa Durum=Guvenli ve Uyarilar boş liste olsun. " +
+                "Ozet hastaya göre tek kısa cümle olsun (örn. '4,2 kg kedi için yazılan tedavide ölümcül bir ilaç var.'). " +
+                "Aciklama 1-2 cümle, Oneri kısa ve somut olsun (alternatif ilaç veya doz ayarı). Türkçe yaz, markdown kullanma.";
+
+            var mesaj = new StringBuilder(HastaBilgisi(hayvanId, haricMuayeneId));
+            if (!string.IsNullOrWhiteSpace(tani)) mesaj.AppendLine().Append("BU MUAYENEDEKİ TANI: ").AppendLine(tani.Trim());
+            mesaj.AppendLine().Append("HEKİMİN YAZDIĞI TEDAVİ: ").AppendLine(tedavi.Trim());
+
+            var sema = Nesne(
+                ("Durum", Secenek("Guvenli", "Dikkat", "Tehlikeli")),
+                ("Ozet", Metin()),
+                ("Uyarilar", Liste(Nesne(
+                    ("Ilac", Metin()),
+                    ("Seviye", Secenek("Kritik", "Dikkat", "Bilgi")),
+                    ("Aciklama", Metin()),
+                    ("Oneri", Metin())))));
+
+            IlacKontrolu sonuc = await _model.JsonUretAsync<IlacKontrolu>(talimat, mesaj.ToString(), sema, iptal);
+
+            // İş kuralı: genel durum uyarılarla tutarlı olmalı (modelin söylediğine körü körüne güvenmeyiz).
+            var uyarilar = sonuc.Uyarilar ?? new List<IlacUyarisi>();
+            IlacRiskDurumu durum =
+                uyarilar.Any(u => u.Seviye == UyariSeviyesi.Kritik) ? IlacRiskDurumu.Tehlikeli :
+                uyarilar.Any(u => u.Seviye == UyariSeviyesi.Dikkat) ? IlacRiskDurumu.Dikkat :
+                IlacRiskDurumu.Guvenli;
+            return sonuc with
+            {
+                Durum = durum,
+                Uyarilar = uyarilar.OrderBy(u => u.Seviye).ToList(),   // önce Kritik, sonra Dikkat, Bilgi
+            };
         }
 
         // ================= Hasta Özeti =================
@@ -146,6 +231,13 @@ namespace VeterinerKlinigiOtomasyonu.Business.YapayZeka
         // Modelden istenen cevabın biçimi (JSON Schema). Alan adları record'larla aynıdır.
 
         private static JsonObject Metin() => new() { ["type"] = "string" };
+
+        private static JsonObject Secenek(params string[] degerler)
+        {
+            var liste = new JsonArray();
+            foreach (string d in degerler) liste.Add(d);
+            return new JsonObject { ["type"] = "string", ["enum"] = liste };
+        }
 
         private static JsonObject Liste(JsonObject eleman) => new() { ["type"] = "array", ["items"] = eleman };
 

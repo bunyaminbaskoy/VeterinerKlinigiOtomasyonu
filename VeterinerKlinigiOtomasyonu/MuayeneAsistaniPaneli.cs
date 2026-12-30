@@ -12,11 +12,13 @@ namespace VeterinerKlinigiOtomasyonu
     /// Şikâyeti hastanın geçmişiyle birlikte yapay zekaya değerlendirtir; olası tanıları,
     /// tetkikleri, acil uyarıları ve tedavi önerisini gösterir. "Forma Aktar" ile seçilen tanı
     /// ve tedavi önerisi muayene formuna yazılır; son karar her zaman hekimindir.
+    /// Üstteki fotoğraf alanına yara / deri fotoğrafı eklenirse yapay zeka onu da yorumlar.
     /// </summary>
     [DesignerCategory("Code")]
     public class MuayeneAsistaniPaneli : Panel
     {
-        private readonly Func<CancellationToken, Task<MuayeneDegerlendirmesi>> _degerlendir;
+        private readonly Func<Gorsel?, CancellationToken, Task<MuayeneDegerlendirmesi>> _degerlendir;
+        private readonly FotografSeridi _fotograf;
         private readonly YapayZekaSonucAlani _sonucAlani;
         private readonly SimpleButton _btnDegerlendir;
         private readonly SimpleButton _btnAktar;
@@ -28,8 +30,8 @@ namespace VeterinerKlinigiOtomasyonu
         /// <summary>"Forma Aktar"a basılınca: seçilen tanı ve değerlendirmenin tamamı.</summary>
         public event Action<TaniOnerisi, MuayeneDegerlendirmesi>? FormaAktarTiklandi;
 
-        /// <param name="degerlendir">Değerlendirmeyi yapan metot (form, servisi kendi alanlarıyla çağırır).</param>
-        public MuayeneAsistaniPaneli(Func<CancellationToken, Task<MuayeneDegerlendirmesi>> degerlendir)
+        /// <param name="degerlendir">Değerlendirmeyi yapan metot (form, servisi kendi alanlarıyla ve fotoğrafla çağırır).</param>
+        public MuayeneAsistaniPaneli(Func<Gorsel?, CancellationToken, Task<MuayeneDegerlendirmesi>> degerlendir)
         {
             _degerlendir = degerlendir;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
@@ -39,7 +41,10 @@ namespace VeterinerKlinigiOtomasyonu
             _sonucAlani.TekrarDenendi += Degerlendir;
             _sonucAlani.Icerik.TaniSecildi += blok => _seciliTani = blok.Tani;
             _sonucAlani.BosGoster("Şikâyeti yazıp \"Değerlendir\"e basın.\n\nHastanın türü, yaşı, kilosu, geçmiş muayeneleri " +
-                                  "ve aşı kartı birlikte değerlendirilir.");
+                                  "ve aşı kartı birlikte değerlendirilir. Fotoğraf eklerseniz yapay zeka onu da inceler.");
+
+            // Üst kısım: fotoğraf alanı (isteğe bağlı)
+            _fotograf = new FotografSeridi { Dock = DockStyle.Top };
 
             // Alt kısım: uyarı notu + düğmeler
             var alt = new Panel
@@ -64,6 +69,10 @@ namespace VeterinerKlinigiOtomasyonu
             _btnDegerlendir.ImageOptions.SvgImage = Ikonlar.YapayZeka;
             _btnDegerlendir.ImageOptions.SvgImageSize = new Size(18, 18);
             _btnDegerlendir.Click += (_, _) => Degerlendir();
+            _fotograf.Degisti += (_, _) =>
+            {
+                if (_sonuc != null) _btnDegerlendir.Text = "Yeniden Değerlendir";
+            };
 
             _btnAktar = new SimpleButton { Text = "Forma Aktar", Height = this.Olcekle(40), Enabled = false };
             _btnAktar.Appearance.BackColor = DXSkinColors.FillColors.Primary;
@@ -89,6 +98,7 @@ namespace VeterinerKlinigiOtomasyonu
 
             Controls.Add(_sonucAlani);
             Controls.Add(alt);
+            Controls.Add(_fotograf);
             Tema.Degisti += TemaDegisti;
         }
 
@@ -104,11 +114,14 @@ namespace VeterinerKlinigiOtomasyonu
             _seciliTani = null;
             _btnAktar.Enabled = false;
             _btnDegerlendir.Enabled = false;
-            _sonucAlani.YukleniyorGoster("Yapay zeka değerlendiriyor",
-                "Şikâyet, hastanın geçmişi ve aşı kartıyla karşılaştırılıyor...");
+            Gorsel? fotograf = _fotograf.Fotograf;
+            _sonucAlani.YukleniyorGoster(fotograf == null ? "Yapay zeka değerlendiriyor" : "Fotoğraf inceleniyor",
+                fotograf == null
+                    ? "Şikâyet, hastanın geçmişi ve aşı kartıyla karşılaştırılıyor..."
+                    : "Fotoğraf, şikâyet ve hastanın geçmişi birlikte değerlendiriliyor...");
             try
             {
-                MuayeneDegerlendirmesi sonuc = await _degerlendir(iptal.Token);
+                MuayeneDegerlendirmesi sonuc = await _degerlendir(fotograf, iptal.Token);
                 if (iptal.IsCancellationRequested || IsDisposed) return;
                 SonucuGoster(sonuc);
             }
@@ -142,6 +155,12 @@ namespace VeterinerKlinigiOtomasyonu
         {
             _sonuc = d;
             var bloklar = new List<YzBlok> { new ParagrafBlok(d.Ozet, vurgulu: true) };
+
+            if (!string.IsNullOrWhiteSpace(d.GorselBulgu))
+            {
+                bloklar.Add(new BaslikBlok("Fotoğraftaki bulgular", Renkler.KartMor));
+                bloklar.Add(new ParagrafBlok(d.GorselBulgu));
+            }
 
             if (d.AcilUyarilar.Count > 0)
                 bloklar.Add(new UyariBlok(d.AcilUyarilar, Renkler.Hata));

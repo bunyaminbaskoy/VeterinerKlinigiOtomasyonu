@@ -10,6 +10,11 @@ namespace VeterinerKlinigiOtomasyonu
     /// <summary>
     /// Muayene ekleme / düzenleme penceresi.
     /// Randevudan açılırsa hayvan, veteriner ve randevu notu hazır gelir.
+    ///
+    /// Yapay zeka:
+    /// - "Yapay Zeka ile Değerlendir": şikâyet (+ isteğe bağlı fotoğraf) ile olası tanılar.
+    /// - İlaç güvenlik kontrolü: Tedavi alanından çıkınca veya Kaydet'e basınca yazılan ilaçlar hastanın
+    ///   türü, kilosu ve geçmişine göre kontrol edilir; kritik uyarıda kayıt durdurulur.
     /// </summary>
     [DesignerCategory("Code")]
     public class MuayeneDuzenleForm : BaseDuzenleForm
@@ -26,6 +31,13 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly MemoEdit _txtTani;
         private readonly MemoEdit _txtTedavi;
         private MuayeneAsistaniPaneli? _asistan;   // ilk kullanımda oluşturulur
+
+        // İlaç güvenlik kontrolü
+        private readonly IlacKontrolKarti _ilacKarti = new();
+        private string? _kontrolEdilenTedavi;            // son kontrolün yapıldığı metin (hasta + tedavi)
+        private string? _surenMetin;                     // şu an kontrol edilen metin
+        private Task<IlacKontrolu?>? _surenKontrol;
+        private CancellationTokenSource? _ilacIptal;
 
         public MuayeneDuzenleForm(int? id, Randevu? randevu = null)
             : base(id == null ? "Yeni Muayene" : "Muayeneyi Düzenle",
@@ -72,7 +84,15 @@ namespace VeterinerKlinigiOtomasyonu
             SatirEkle((nameof(Muayene.Sikayet), "Şikâyet *", _txtSikayet));
             SatirEkle((nameof(Muayene.Tani), "Tanı", _txtTani));
             SatirEkle((nameof(Muayene.Tedavi), "Tedavi", _txtTedavi));
+            SerbestSatirEkle(_ilacKarti, _ilacKarti.YukseklikHesapla);
             SatirEkle((nameof(Muayene.Ucret), "Ücret (₺)", _spnUcret));
+
+            // İlaç kontrolü: tedavi alanından çıkınca arka planda; metin veya hasta değişince eski sonuç geçersiz.
+            _ilacKarti.IcerikDegisti += (_, _) => YerlesimiYenile();
+            _txtTedavi.Leave += async (_, _) => await IlacKontrolEtAsync();
+            _txtTedavi.EditValueChanged += (_, _) => IlacSonucunuGecersizKil();
+            _lkpHayvan.EditValueChanged += (_, _) => IlacSonucunuGecersizKil();
+            FormClosed += (_, _) => _ilacIptal?.Cancel();
 
             // Yapay zeka asistanı: sol altta düğme; basınca pencerenin sağında panel açılır.
             var btnYapayZeka = SolAltDugmesiEkle("Yapay Zeka ile Değerlendir",
@@ -107,8 +127,8 @@ namespace VeterinerKlinigiOtomasyonu
         {
             if (_asistan == null)
             {
-                _asistan = new MuayeneAsistaniPaneli(iptal =>
-                    new YapayZekaServisi().MuayeneDegerlendirAsync(SeciliId(_lkpHayvan), _txtSikayet.Text, _muayene?.Id, iptal));
+                _asistan = new MuayeneAsistaniPaneli((fotograf, iptal) =>
+                    new YapayZekaServisi().MuayeneDegerlendirAsync(SeciliId(_lkpHayvan), _txtSikayet.Text, _muayene?.Id, iptal, fotograf));
                 _asistan.FormaAktarTiklandi += FormaAktar;
                 SagPanelAc(_asistan, this.Olcekle(440));
             }
@@ -131,6 +151,133 @@ namespace VeterinerKlinigiOtomasyonu
             _txtTedavi.Text = Kisalt(tedavi, _txtTedavi.Properties.MaxLength);
             Bildirim.Goster(this, "Forma aktarıldı", $"\"{tani.Tani}\" tanısı ve tedavi önerisi forma yazıldı. Kaydetmeden önce kontrol edin.",
                 BildirimTuru.Basarili);
+        }
+
+        // ================= İlaç Güvenlik Kontrolü =================
+
+        /// <summary>Kontrolün anahtarı: hasta değişirse aynı tedavi yeniden kontrol edilmeli.</summary>
+        private string KontrolMetni => $"{SeciliId(_lkpHayvan)}|{_txtTedavi.Text.Trim()}";
+
+        /// <summary>Kontrol yapılabilir mi? (tedavi yazılmış, hasta seçili, anahtar var, kullanıcı muayene yapabiliyor)</summary>
+        private bool IlacKontroluYapilabilir =>
+            _txtTedavi.Text.Trim().Length >= 3 && SeciliId(_lkpHayvan) > 0 &&
+            GeminiModeli.AnahtarVarMi && Oturum.Yetkisi(Yetki.MuayeneKaydi);
+
+        private void IlacSonucunuGecersizKil()
+        {
+            if (_kontrolEdilenTedavi == null && _surenKontrol == null) return;
+            if (KontrolMetni == _kontrolEdilenTedavi || KontrolMetni == _surenMetin) return;
+            _ilacIptal?.Cancel();
+            _surenKontrol = null;
+            _surenMetin = null;
+            _kontrolEdilenTedavi = null;
+            _ilacKarti.Gizle();
+        }
+
+        /// <summary>
+        /// Tedaviyi kontrol eder ve sonucu kartta gösterir. Aynı metin zaten kontrol ediliyorsa
+        /// yeni istek açmaz, süren isteği bekler (Leave + Kaydet aynı anda tetiklendiğinde).
+        /// Kontrol yapılamadıysa (internet yok vb.) null döner.
+        /// </summary>
+        private async Task<IlacKontrolu?> IlacKontrolEtAsync()
+        {
+            if (!IlacKontroluYapilabilir) return null;
+            string metin = KontrolMetni;
+            if (metin == _kontrolEdilenTedavi) return _ilacKarti.Sonuc;
+            if (_surenKontrol != null && metin == _surenMetin) return await _surenKontrol;
+
+            _ilacIptal?.Cancel();
+            var iptal = _ilacIptal = new CancellationTokenSource();
+            _surenMetin = metin;
+            _surenKontrol = IlacKontrolunuCalistirAsync(metin, iptal.Token);
+            return await _surenKontrol;
+        }
+
+        private async Task<IlacKontrolu?> IlacKontrolunuCalistirAsync(string metin, CancellationToken iptal)
+        {
+            _ilacKarti.KontrolEdiliyorGoster();
+            try
+            {
+                IlacKontrolu sonuc = await new YapayZekaServisi().IlacKontroluAsync(
+                    SeciliId(_lkpHayvan), _txtTedavi.Text, _txtTani.Text, _muayene?.Id, iptal);
+                if (iptal.IsCancellationRequested || IsDisposed) return null;
+                _kontrolEdilenTedavi = metin;
+                _ilacKarti.SonucGoster(sonuc);
+                return sonuc;
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+            catch (Exception ex) when (ex is YapayZekaException or DogrulamaException)
+            {
+                if (!iptal.IsCancellationRequested && !IsDisposed) _ilacKarti.HataGoster(ex.Message);
+                return null;
+            }
+            finally
+            {
+                if (_surenMetin == metin)
+                {
+                    _surenMetin = null;
+                    _surenKontrol = null;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Kaydetmeden önce (BaseDuzenleForm'daki hook): tedavi kontrol edilmemişse kontrol eder.
+        /// - Sorun yoksa veya kontrol yapılamadıysa kayda devam edilir.
+        /// - Uyarı yeni çıktıysa kayıt durur; hekim uyarıyı okuyup tekrar Kaydet'e basar.
+        /// - Kritik uyarıya rağmen kaydedilecekse ayrıca onay istenir.
+        /// </summary>
+        protected override async Task<bool> KaydetmedenOnceAsync()
+        {
+            if (!IlacKontroluYapilabilir) return true;
+
+            bool yeniKontrol = KontrolMetni != _kontrolEdilenTedavi;
+            IlacKontrolu? sonuc;
+            if (yeniKontrol)
+            {
+                string eskiMetin = KaydetDugmesi.Text;
+                KaydetDugmesi.Text = "Kontrol…";
+                KaydetDugmesi.Enabled = false;
+                try
+                {
+                    sonuc = await IlacKontrolEtAsync();
+                }
+                finally
+                {
+                    if (!IsDisposed)
+                    {
+                        KaydetDugmesi.Text = eskiMetin;
+                        KaydetDugmesi.Enabled = true;
+                    }
+                }
+                if (IsDisposed) return false;
+            }
+            else
+            {
+                sonuc = _ilacKarti.Sonuc;
+            }
+
+            if (sonuc == null || sonuc.Durum == IlacRiskDurumu.Guvenli) return true;
+
+            if (yeniKontrol)
+            {
+                // Uyarı az önce çıktı: kaydetme, hekimin kartı görmesini sağla.
+                System.Media.SystemSounds.Exclamation.Play();
+                return false;
+            }
+
+            if (sonuc.Durum == IlacRiskDurumu.Tehlikeli)
+                return XtraMessageBox.Show(this,
+                    "Yazılan tedavide KRİTİK bir ilaç uyarısı var:\n\n" +
+                    string.Join("\n", sonuc.Uyarilar.Where(u => u.Seviye == UyariSeviyesi.Kritik).Select(u => "• " + u.Ilac)) +
+                    "\n\nYine de kaydetmek istiyor musunuz?",
+                    "Kritik İlaç Uyarısı", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
+                    == DialogResult.Yes;
+
+            return true;   // "Dikkat" uyarısı görüldü, ikinci basışta kaydedilir
         }
 
         private static string Kisalt(string metin, int uzunluk) =>

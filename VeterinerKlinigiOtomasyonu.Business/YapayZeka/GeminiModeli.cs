@@ -30,7 +30,12 @@ namespace VeterinerKlinigiOtomasyonu.Business.YapayZeka
         // HttpClient tek bir kez oluşturulup tekrar kullanılır (her istekte yeni oluşturmak önerilmez).
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
 
-        private static readonly JsonSerializerOptions OkumaAyarlari = new() { PropertyNameCaseInsensitive = true };
+        // Enum alanlar ("Tehlikeli", "Kritik"...) JSON'da metin olarak gelir.
+        private static readonly JsonSerializerOptions OkumaAyarlari = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+        };
 
         private readonly string _anahtar;
         private readonly string[] _modeller;
@@ -56,12 +61,22 @@ namespace VeterinerKlinigiOtomasyonu.Business.YapayZeka
 
         // ================= IYapayZekaModeli =================
 
-        public async Task<T> JsonUretAsync<T>(string talimat, string mesaj, JsonObject sema, CancellationToken iptal = default)
+        public async Task<T> JsonUretAsync<T>(string talimat, string mesaj, JsonObject sema, CancellationToken iptal = default,
+                                              IReadOnlyList<Gorsel>? gorseller = null)
         {
+            // Mesaj parçaları: önce görseller (base64), sonra metin. Gemini ikisini birlikte yorumlar.
+            var parcalar = new JsonArray();
+            foreach (Gorsel g in gorseller ?? Array.Empty<Gorsel>())
+                parcalar.Add(new JsonObject
+                {
+                    ["inlineData"] = new JsonObject { ["mimeType"] = g.MimeTipi, ["data"] = Convert.ToBase64String(g.Veri) },
+                });
+            parcalar.Add(new JsonObject { ["text"] = mesaj });
+
             var govde = new JsonObject
             {
                 ["systemInstruction"] = Metin(talimat),
-                ["contents"] = new JsonArray(Mesaj("user", mesaj)),
+                ["contents"] = new JsonArray(new JsonObject { ["role"] = "user", ["parts"] = parcalar }),
                 ["generationConfig"] = new JsonObject
                 {
                     ["temperature"] = 0.4,

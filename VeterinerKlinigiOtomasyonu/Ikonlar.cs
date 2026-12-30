@@ -79,6 +79,18 @@ namespace VeterinerKlinigiOtomasyonu
             <path class="Black" d="M7.5 5.4 16 13.9l8.5-8.5 2.1 2.1-8.5 8.5 8.5 8.5-2.1 2.1-8.5-8.5-8.5 8.5-2.1-2.1 8.5-8.5-8.5-8.5z"/></svg>
             """);
 
+        /// <summary>Fotoğraf makinesi ikonu.</summary>
+        public static SvgImage Fotograf { get; } = SvgOlustur("""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style type="text/css">.Black{fill:#727272;}</style>
+            <path class="Black" d="M11.5 6 9.6 9H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h22a3 3 0 0 0 3-3V12a3 3 0 0 0-3-3h-4.6l-1.9-3zM16 12a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm0 2.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg>
+            """);
+
+        /// <summary>İlaç (kapsül) ikonu.</summary>
+        public static SvgImage Ilac { get; } = SvgOlustur("""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style type="text/css">.Black{fill:#727272;}</style>
+            <path class="Black" d="M20.2 4.6a7.3 7.3 0 0 1 10.3 10.3L14.9 30.4A7.3 7.3 0 0 1 4.6 20.1zm-2.1 6.2-6.4 6.4 3.1 3.1 6.4-6.4z"/></svg>
+            """);
+
         private static SvgImage Getir(string yol)
         {
             return ImageResourceCache.Default.GetSvgImage("svgimages/" + yol);

@@ -17,8 +17,10 @@ namespace VeterinerKlinigiOtomasyonu.Business.YapayZeka
         /// <summary>
         /// Modelden, verilen şemaya (JSON Schema) birebir uyan bir JSON cevap ister ve
         /// cevabı T tipindeki C# nesnesine çevirir. Böylece cevap güvenle ekrana dağıtılabilir.
+        /// gorseller: mesajla birlikte gönderilecek fotoğraflar (model görüntüyü de yorumlar).
         /// </summary>
-        Task<T> JsonUretAsync<T>(string talimat, string mesaj, JsonObject sema, CancellationToken iptal = default);
+        Task<T> JsonUretAsync<T>(string talimat, string mesaj, JsonObject sema, CancellationToken iptal = default,
+                                 IReadOnlyList<Gorsel>? gorseller = null);
 
         /// <summary>
         /// Sohbet eder. Model gerekirse verilen araçları (programın kendi metotlarını) çağırır,
