@@ -28,6 +28,7 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly string _kayitBirimi;
         private readonly KartPanel _kart;
         private readonly SearchControl _arama;
+        private readonly LabelControl _lblKayitSayisi;
         private readonly SimpleButton _btnDuzenle;
         private readonly SimpleButton _btnSil;
         private readonly Panel _aracCubugu;
@@ -43,7 +44,7 @@ namespace VeterinerKlinigiOtomasyonu
         protected TSatir? SeciliSatir => Gorunum.GetFocusedRow() as TSatir;
 
         protected BaseListeSayfasi(string baslik, string aciklama, SvgImage ikon,
-                                   string yeniDugmesiMetni, string listeBasligi, string kayitBirimi, string bosMesaj)
+                                   string yeniDugmesiMetni, string kayitBirimi, string bosMesaj)
         {
             _baslik = baslik;
             _kayitBirimi = kayitBirimi;
@@ -57,17 +58,22 @@ namespace VeterinerKlinigiOtomasyonu
             var aracCubugu = _aracCubugu = new Panel { Dock = DockStyle.Top, Height = this.Olcekle(52), BackColor = Color.Transparent };
 
             _arama = new SearchControl { Width = this.Olcekle(340) };
-            _arama.Properties.NullValuePrompt = "Listede ara...";
+            _arama.Properties.NullValuePrompt = "Ara...";
             _arama.Properties.AutoHeight = false;
             _arama.Height = this.Olcekle(36);
             _arama.Properties.Appearance.Font = new Font("Segoe UI", 10F);
+
+            // Arama kutusunun sağında küçük gri kayıt sayısı (örn. "14 müşteri")
+            _lblKayitSayisi = new LabelControl();
+            _lblKayitSayisi.Appearance.Font = new Font("Segoe UI", 9.5F);
+            _lblKayitSayisi.Appearance.ForeColor = DXSkinColors.ForeColors.DisabledText;
 
             _btnDuzenle = AracDugmesi("Düzenle", Ikonlar.Duzenle);
             _btnDuzenle.Click += (_, _) => DuzenleTikla();
             _btnSil = AracDugmesi("Sil", Ikonlar.Sil);
             _btnSil.Click += (_, _) => SilTikla();
 
-            aracCubugu.Controls.AddRange(new Control[] { _arama, _btnDuzenle, _btnSil });
+            aracCubugu.Controls.AddRange(new Control[] { _arama, _lblKayitSayisi, _btnDuzenle, _btnSil });
             aracCubugu.Resize += (_, _) => AracDugmeleriniDiz();
 
             // ---------- Liste ----------
@@ -94,7 +100,8 @@ namespace VeterinerKlinigiOtomasyonu
             icerik.Controls.Add(aracCubugu);
             grid.Dock = DockStyle.Fill;
 
-            _kart = new KartPanel(listeBasligi, icerik) { Margin = Padding.Empty };
+            // Sayfanın başlığı zaten üstte yazıyor; kartın ayrıca başlığı yok (tek başlık = sade görünüm).
+            _kart = new KartPanel("", icerik) { Margin = Padding.Empty };
 
             Controls.Add(_kart);
             Controls.Add(ust);
@@ -227,7 +234,8 @@ namespace VeterinerKlinigiOtomasyonu
 
         private void KayitSayisiniGuncelle()
         {
-            _kart.Aciklama = $"{Gorunum.DataRowCount} {_kayitBirimi}" + (DuzenlenebilirMi ? "" : "  ·  yalnızca görüntüleme");
+            _lblKayitSayisi.Text = $"{Gorunum.DataRowCount} {_kayitBirimi}" + (DuzenlenebilirMi ? "" : "  ·  yalnızca görüntüleme");
+            AracDugmeleriniDiz();
         }
 
         /// <summary>
@@ -250,6 +258,7 @@ namespace VeterinerKlinigiOtomasyonu
         /// <summary>Düğmeleri sağdan sola dizer: Sil, Düzenle, sonra ek düğmeler (gizli olanlar atlanır).</summary>
         private void AracDugmeleriniDiz()
         {
+            _lblKayitSayisi.Location = new Point(_arama.Right + this.Olcekle(14), (_arama.Height - _lblKayitSayisi.Height) / 2);
             int sag = _aracCubugu.Width;
             foreach (SimpleButton d in new[] { _btnSil, _btnDuzenle }.Concat(_ekDugmeler))
             {

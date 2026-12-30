@@ -28,7 +28,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         public AsiSayfasi()
             : base("Aşılar", "Yapılan aşıları kaydedin, sonraki dozları takip edin.", Ikonlar.Asilar,
-                   "Yeni Aşı", "Aşı kayıtları", "aşı", "Henüz aşı kaydı yok. \"Yeni Aşı\" ile ekleyebilirsiniz.")
+                   "Yeni Aşı", "aşı", "Henüz aşı kaydı yok. \"Yeni Aşı\" ile ekleyebilirsiniz.")
         {
         }
 
@@ -52,7 +52,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         protected override void SutunlariAyarla()
         {
-            GridStili.AvatarSutunu(Gorunum, nameof(AsiSatiri.Hayvan), Renkler.KartMor);
+            Gorunum.Columns[nameof(AsiSatiri.Hayvan)].AppearanceCell.Font = new Font("Segoe UI Semibold", 9.75F);
             GridStili.RozetSutunu(Gorunum, nameof(AsiSatiri.Durum), deger => (deger as string) switch
             {
                 "Gecikmiş" => Renkler.Hata,

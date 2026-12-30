@@ -89,17 +89,17 @@ namespace VeterinerKlinigiOtomasyonu
         /// <summary>Menü öğelerini ekler. Her öğe, tıklanınca hangi sayfanın açılacağını bilir.</summary>
         private void MenuyuOlustur()
         {
-            yanMenu.BolumEkle("Genel");
+            // Sade menü: gruplar başlık yerine ince çizgiyle ayrılır; sadece "Yönetim" başlıklıdır.
             MenuOgesi("Ana Sayfa", Ikonlar.AnaSayfa, "AnaSayfa", () => new AnaSayfa());
 
-            yanMenu.BolumEkle("Klinik");
+            yanMenu.AyiriciEkle();
             MenuOgesi("Müşteriler", Ikonlar.Musteriler, "Musteriler", () => new MusteriSayfasi());
             MenuOgesi("Hayvanlar", Ikonlar.Hayvanlar, "Hayvanlar", () => new HayvanSayfasi());
             MenuOgesi("Randevular", Ikonlar.Randevular, "Randevular", () => new RandevuSayfasi());
             MenuOgesi("Muayeneler", Ikonlar.Muayeneler, "Muayeneler", () => new MuayeneSayfasi());
             MenuOgesi("Aşılar", Ikonlar.Asilar, "Asilar", () => new AsiSayfasi());
 
-            yanMenu.BolumEkle("Analiz");
+            yanMenu.AyiriciEkle();
             MenuOgesi("Raporlar", Ikonlar.Raporlar, "Raporlar", () => new RaporSayfasi());
 
             // Role göre menü: Yönetim sayfaları sadece yetkisi olana görünür (YetkiPolitikasi tablosu).

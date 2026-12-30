@@ -19,7 +19,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         public TurSayfasi()
             : base("Hayvan Türleri", "Hayvan kaydında seçilebilecek türleri (kedi, köpek...) yönetin.", Ikonlar.Turler,
-                   "Yeni Tür", "Tür listesi", "tür", "Kayıtlı tür yok.")
+                   "Yeni Tür", "tür", "Kayıtlı tür yok.")
         {
         }
 
@@ -32,9 +32,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         protected override void SutunlariAyarla()
         {
-            GridStili.AvatarSutunu(Gorunum, nameof(TurSatiri.Ad), Renkler.KartMor);
-            GridStili.RozetSutunu(Gorunum, nameof(TurSatiri.HayvanSayisi),
-                deger => deger is int sayi && sayi > 0 ? Renkler.KartTurkuaz : Color.Gray);
+            Gorunum.Columns[nameof(TurSatiri.Ad)].AppearanceCell.Font = new Font("Segoe UI Semibold", 9.75F);
 
             var sayi = Gorunum.Columns[nameof(TurSatiri.HayvanSayisi)];
             sayi.DisplayFormat.FormatType = FormatType.Numeric;

@@ -25,7 +25,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         public MuayeneSayfasi()
             : base("Muayeneler", "Yapılan muayeneleri, tanı ve tedavileri kaydedin.", Ikonlar.Muayeneler,
-                   "Yeni Muayene", "Muayene kayıtları", "muayene",
+                   "Yeni Muayene", "muayene",
                    "Henüz muayene kaydı yok. Randevular sayfasında \"Tamamla\" ile ya da \"Yeni Muayene\" ile ekleyebilirsiniz.")
         {
         }
@@ -43,7 +43,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         protected override void SutunlariAyarla()
         {
-            GridStili.AvatarSutunu(Gorunum, nameof(MuayeneSatiri.Hayvan), Renkler.KartMor);
+            Gorunum.Columns[nameof(MuayeneSatiri.Hayvan)].AppearanceCell.Font = new Font("Segoe UI Semibold", 9.75F);
 
             var tarih = Gorunum.Columns[nameof(MuayeneSatiri.Tarih)];
             tarih.DisplayFormat.FormatType = FormatType.DateTime;

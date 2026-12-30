@@ -6,13 +6,14 @@ using DevExpress.Utils.Svg;
 namespace VeterinerKlinigiOtomasyonu
 {
     /// <summary>
-    /// Ana sayfadaki renkli sayı kartı (örn. "Bugünkü randevu: 5").
+    /// Ana sayfadaki sade sayı kartı (örn. "Bugünkü randevu: 5"): beyaz kart, solda renkli küçük ikon,
+    /// yanında büyük sayı ve kısa açıklama. Renk sadece ikonda kullanılır; göz yormaz.
     /// Kendini çizen özel kontrol: Control'den türer, OnPaint'i override eder.
     /// Tek sınıf yazıp farklı başlık/ikon/renkle dört kez kullanıyoruz (yeniden kullanılabilirlik).
     ///
     /// Animasyonlar:
     ///  - Sayı 0'dan hedef değere doğru sayarak artar (SayiyiGoster).
-    ///  - Fare üzerine gelince kart hafifçe yükselir ve renkli gölgesi belirginleşir.
+    ///  - Fare üzerine gelince kenarlık kartın rengine döner (tıklanabilir olduğu anlaşılsın).
     /// </summary>
     public class IstatistikKarti : Control
     {
@@ -53,19 +54,22 @@ namespace VeterinerKlinigiOtomasyonu
             _baslik = baslik;
             _aciklama = aciklama;
             _renk = renk;
-            _ikon = Cizim.IkonuBoya(ikon, this.Olcekle(26), Color.White);
+            _ikon = Cizim.IkonuBoya(ikon, this.Olcekle(22), renk);
 
             _sayim = new Animasyon(SayimSuresiMs, ilerleme =>
             {
                 _deger = ((int)Math.Round(_hedefSayi * ilerleme)).ToString("N0");
                 Invalidate();
             });
+            Tema.Degisti += TemaDegisti;
             _yukselme = new Animasyon(YukselmeSuresiMs, ilerleme =>
             {
                 _kalkma = _kalkmaBaslangic + (_kalkmaHedef - _kalkmaBaslangic) * ilerleme;
                 Invalidate();
             });
         }
+
+        private void TemaDegisti(object? sender, EventArgs e) => Invalidate();
 
         /// <summary>Sayıyı 0'dan başlayıp hedefe doğru sayarak gösterir.</summary>
         public void SayiyiGoster(int sayi)
@@ -97,82 +101,54 @@ namespace VeterinerKlinigiOtomasyonu
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            // Altta gölge için boşluk bırakılır; fare üzerindeyken kart birkaç piksel yukarı kalkar.
-            int golgeAlani = this.Olcekle(10);
-            int kalkma = (int)Math.Round(this.Olcekle(4) * _kalkma);
-            var kart = new Rectangle(0, this.Olcekle(4) - kalkma, Width - 1, Height - 1 - golgeAlani);
-            int yaricap = this.Olcekle(16);
+            var kart = new Rectangle(0, 0, Width - 1, Height - 1);
+            int yaricap = this.Olcekle(14);
 
-            GolgeCiz(g, kart, yaricap);
-
-            // Çapraz renk geçişli (gradient) arka plan
-            using (var firca = new LinearGradientBrush(kart, ControlPaint.Light(_renk, 0.15f), ControlPaint.Dark(_renk, 0.1f), 35f))
+            // Diğer kartlarla aynı beyaz zemin; fare üzerindeyken kenarlık kartın rengine yaklaşır.
+            using (var firca = new SolidBrush(Renkler.IcerikKarti))
                 g.YuvarlakDoldur(firca, kart, yaricap);
+            Color kenar = Karistir(Renkler.IcerikKartiKenar, _renk, 0.75 * _kalkma);
+            using (var kalem = new Pen(kenar, 1f + (float)_kalkma))
+                g.YuvarlakCiz(kalem, kart, yaricap);
 
-            using (var yol = Cizim.YuvarlakDikdortgen(kart, yaricap))
-            {
-                g.SetClip(yol);
+            // Solda: kartın renginde, açık tonlu yuvarlak kare içinde ikon
+            int kutu = this.Olcekle(46);
+            int kenarBosluk = this.Olcekle(18);
+            var ikonAlani = new Rectangle(kenarBosluk, (Height - kutu) / 2, kutu, kutu);
+            using (var firca = new SolidBrush(Color.FromArgb(Tema.KoyuMu ? 55 : 28, _renk)))
+                g.YuvarlakDoldur(firca, ikonAlani, this.Olcekle(12));
+            g.DrawImage(_ikon, ikonAlani.X + (kutu - _ikon.Width) / 2, ikonAlani.Y + (kutu - _ikon.Height) / 2);
 
-                // Dekoratif yarı saydam daireler (sağ altta büyük, sağ üstte küçük)
-                int buyuk = this.Olcekle(130);
-                using (var firca = new SolidBrush(Color.FromArgb(22, Color.White)))
-                {
-                    g.FillEllipse(firca, kart.Right - buyuk / 2 - this.Olcekle(14), kart.Bottom - buyuk / 2, buyuk, buyuk);
-                    int kucuk = this.Olcekle(70);
-                    g.FillEllipse(firca, kart.Right - kucuk / 2, kart.Top - kucuk / 2, kucuk, kucuk);
-                }
-
-                // Üstte ince parlama şeridi: cam efekti
-                var parlama = new Rectangle(kart.X, kart.Y, kart.Width, kart.Height / 2);
-                using (var firca = new LinearGradientBrush(parlama, Color.FromArgb(38, Color.White), Color.FromArgb(0, Color.White), 90f))
-                    g.FillRectangle(firca, parlama);
-
-                g.ResetClip();
-            }
-
-            // Sağ üstte yarı saydam daire içinde beyaz ikon
-            int daire = this.Olcekle(48);
-            var ikonAlani = new Rectangle(kart.Right - daire - this.Olcekle(18), kart.Top + this.Olcekle(18), daire, daire);
-            using (var firca = new SolidBrush(Color.FromArgb(50, Color.White)))
-                g.FillEllipse(firca, ikonAlani);
-            g.DrawImage(_ikon, ikonAlani.X + (daire - _ikon.Width) / 2, ikonAlani.Y + (daire - _ikon.Height) / 2);
-
-            int x = this.Olcekle(20);
-            using var baslikFontu = new Font("Segoe UI Semibold", 10F);
-            using var degerFontu = new Font("Segoe UI Semibold", 26F);
+            // Sağda: başlık, büyük sayı, açıklama (alt alta)
+            Color yazi = DevExpress.LookAndFeel.LookAndFeelHelper.GetSystemColor(DevExpress.LookAndFeel.UserLookAndFeel.Default, SystemColors.ControlText);
+            Color soluk = DevExpress.LookAndFeel.LookAndFeelHelper.GetSystemColor(DevExpress.LookAndFeel.UserLookAndFeel.Default, SystemColors.GrayText);
+            using var baslikFontu = new Font("Segoe UI Semibold", 9.5F);
+            using var degerFontu = new Font("Segoe UI Semibold", 22F);
             using var aciklamaFontu = new Font("Segoe UI", 8.5F);
-            using var beyaz = new SolidBrush(Color.White);
-            using var soluk = new SolidBrush(Color.FromArgb(215, Color.White));
 
-            g.DrawString(_baslik, baslikFontu, soluk, x, kart.Top + this.Olcekle(16));
-            g.DrawString(_deger, degerFontu, beyaz, x - this.Olcekle(3), kart.Top + this.Olcekle(36));
-            g.DrawString(_aciklama, aciklamaFontu, soluk, x, kart.Bottom - this.Olcekle(28));
+            int x = ikonAlani.Right + this.Olcekle(14);
+            int genislik = Width - x - this.Olcekle(10);
+            var bicim = TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+            int degerYuksekligi = TextRenderer.MeasureText("0", degerFontu).Height;
+            int toplam = this.Olcekle(18) + degerYuksekligi + this.Olcekle(16);
+            int y = (Height - toplam) / 2;
+
+            TextRenderer.DrawText(g, _baslik, baslikFontu, new Rectangle(x, y, genislik, this.Olcekle(18)), soluk, bicim);
+            TextRenderer.DrawText(g, _deger, degerFontu, new Rectangle(x - this.Olcekle(2), y + this.Olcekle(16), genislik, degerYuksekligi), yazi, bicim);
+            TextRenderer.DrawText(g, _aciklama, aciklamaFontu, new Rectangle(x, y + this.Olcekle(16) + degerYuksekligi, genislik, this.Olcekle(16)), soluk, bicim);
         }
 
-        /// <summary>
-        /// Kartın renginde yumuşak gölge: üst üste binen, giderek büyüyen ve saydamlaşan
-        /// yuvarlak dikdörtgenlerle bulanıklık taklit edilir. Fare üzerindeyken gölge koyulaşır.
-        /// </summary>
-        private void GolgeCiz(Graphics g, Rectangle kart, int yaricap)
-        {
-            int katman = this.Olcekle(8);
-            double guc = 0.45 + 0.55 * _kalkma;
-            for (int i = katman; i >= 1; i--)
-            {
-                int alfa = (int)(guc * 26 * (1 - (double)i / (katman + 1)));
-                var r = new Rectangle(kart.X + this.Olcekle(6) - i, kart.Y + this.Olcekle(5) + i / 2,
-                                      kart.Width - this.Olcekle(12) + 2 * i, kart.Height);
-                using var firca = new SolidBrush(Color.FromArgb(alfa, _renk));
-                g.YuvarlakDoldur(firca, r, yaricap + i);
-            }
-        }
+        /// <summary>İki rengi verilen oranda karıştırır (0 = a, 1 = b).</summary>
+        private static Color Karistir(Color a, Color b, double oran) => Color.FromArgb(
+            (int)(a.R + (b.R - a.R) * oran), (int)(a.G + (b.G - a.G) * oran), (int)(a.B + (b.B - a.B) * oran));
 
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
+                Tema.Degisti -= TemaDegisti;
                 _ikon.Dispose();
                 _sayim.Dispose();
                 _yukselme.Dispose();

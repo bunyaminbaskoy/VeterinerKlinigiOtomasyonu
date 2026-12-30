@@ -24,7 +24,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         public PersonelSayfasi()
             : base("Personeller", "Klinik çalışanlarını ve sisteme giriş hesaplarını yönetin.", Ikonlar.Personeller,
-                   "Yeni Personel", "Personel listesi", "personel", "Kayıtlı personel yok.")
+                   "Yeni Personel", "personel", "Kayıtlı personel yok.")
         {
         }
 

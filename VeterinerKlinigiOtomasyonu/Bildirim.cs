@@ -120,13 +120,15 @@ namespace VeterinerKlinigiOtomasyonu
 
         private void SahipHareketEtti(object? sender, EventArgs e) => KonumuAyarla();
 
-        /// <summary>Ana pencerenin sağ üst köşesine, başlık çubuğunun altına yerleşir.</summary>
+        /// <summary>
+        /// Ana pencerenin sağ alt köşesine yerleşir; böylece sayfa başlığındaki düğmelerin üstünü kapatmaz.
+        /// </summary>
         private void KonumuAyarla()
         {
             if (_sahip.IsDisposed) return;
             Rectangle alan = _sahip.RectangleToScreen(_sahip.ClientRectangle);
             int bosluk = this.Olcekle(20);
-            Location = new Point(alan.Right - Width - bosluk + _kayma, alan.Top + this.Olcekle(52));
+            Location = new Point(alan.Right - Width - bosluk + _kayma, alan.Bottom - Height - bosluk);
         }
 
         private void Kapat()

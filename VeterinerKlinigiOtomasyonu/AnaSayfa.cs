@@ -12,9 +12,14 @@ using VeterinerKlinigiOtomasyonu.Entities;
 namespace VeterinerKlinigiOtomasyonu
 {
     /// <summary>
-    /// Girişten sonra ilk görünen özet ekran (dashboard):
-    /// selamlama, sayarak artan renkli kartlar, animasyonlu grafikler (DevExpress ChartControl),
-    /// bugünkü randevular ve yaklaşan aşılar.
+    /// Girişten sonra ilk görünen özet ekran. Tek bir soruya cevap verir: "Bugün ne yapmalıyım?"
+    ///
+    /// Sade düzen (yukarıdan aşağıya):
+    ///  1. Selamlama ve tarih
+    ///  2. Dört sayı kartı (tıklanınca ilgili sayfa açılır)
+    ///  3. Role göre değişen kart  +  Yaklaşan Aşılar
+    ///     - Yönetici: Aylık Gelir grafiği · Veteriner: Sıradaki Hasta · Sekreter: Hızlı İşlemler
+    ///  4. Bugünün Programı (tam genişlik, sütunlar kesilmeden okunur)
     /// </summary>
     public class AnaSayfa : BaseSayfa
     {
@@ -28,13 +33,6 @@ namespace VeterinerKlinigiOtomasyonu
         private const int YaklasanAsiGunSayisi = 7;
         private const int GelirAySayisi = 6;
 
-        /// <summary>Halka grafikteki türlerin renkleri (sırayla kullanılır).</summary>
-        private static readonly Color[] TurRenkleri =
-        {
-            Renkler.KartTurkuaz, Renkler.KartMavi, Renkler.KartMor, Renkler.KartTuruncu,
-            ColorTranslator.FromHtml("#DB2777"), ColorTranslator.FromHtml("#65A30D"), ColorTranslator.FromHtml("#64748B"),
-        };
-
         private readonly LabelControl _lblSelam;
         private readonly LabelControl _lblTarih;
         private readonly IstatistikKarti _kartRandevu;
@@ -43,11 +41,7 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly IstatistikKarti _kartAsi;
         private readonly ChartControl? _grafikGelir;      // sadece gelir yetkisi olana
         private readonly SiradakiHastaPaneli? _siradaki;  // sadece veterinere
-        private readonly ChartControl _grafikTurler;
-        private readonly ChartControl _grafikHafta;
         private readonly KartPanel _panelGenis;           // Aylık Gelir / Sıradaki Hasta / Hızlı İşlemler
-        private readonly KartPanel _panelTurler;
-        private readonly KartPanel _panelHafta;
         private readonly GridControl _gridRandevular;
         private readonly GridControl _gridAsilar;
         private readonly KartPanel _panelRandevular;
@@ -86,21 +80,21 @@ namespace VeterinerKlinigiOtomasyonu
             Padding = new Padding(this.Olcekle(28), this.Olcekle(20), this.Olcekle(28), this.Olcekle(24));
 
             _lblSelam = new LabelControl { Margin = new Padding(this.Olcekle(8), 0, 0, 0) };
-            _lblSelam.Appearance.Font = new Font("Segoe UI Semibold", 22F);
+            _lblSelam.Appearance.Font = new Font("Segoe UI Semibold", 19F);
 
-            _lblTarih = new LabelControl { Margin = new Padding(this.Olcekle(10), 0, 0, this.Olcekle(12)) };
-            _lblTarih.Appearance.Font = new Font("Segoe UI", 10.5F);
+            _lblTarih = new LabelControl { Margin = new Padding(this.Olcekle(9), 0, 0, this.Olcekle(10)) };
+            _lblTarih.Appearance.Font = new Font("Segoe UI", 10F);
             _lblTarih.Appearance.ForeColor = DXSkinColors.ForeColors.DisabledText;
 
             // Aynı sınıftan, farklı başlık/ikon/renkle dört kart. Karta tıklanınca ilgili sayfa açılır.
             _kartRandevu = _veterinerGorunumu
-                ? new IstatistikKarti("Bugünkü Hastalarım", "Bekleyen randevunuz", Ikonlar.Bugun, Renkler.KartTurkuaz)
-                : new IstatistikKarti("Bugünkü Randevular", "Bekleyen randevu sayısı", Ikonlar.Bugun, Renkler.KartTurkuaz);
+                ? new IstatistikKarti("Bugün", "bekleyen hastanız", Ikonlar.Bugun, Renkler.KartTurkuaz)
+                : new IstatistikKarti("Bugün", "bekleyen randevu", Ikonlar.Bugun, Renkler.KartTurkuaz);
             _kartIkinci = _veterinerGorunumu
-                ? new IstatistikKarti("Bu Ay Muayenelerim", "Bu ay yaptığınız muayene", Ikonlar.Muayeneler, Renkler.KartMavi)
-                : new IstatistikKarti("Müşteriler", "Kayıtlı hayvan sahibi", Ikonlar.Musteriler, Renkler.KartMavi);
-            _kartHayvan = new IstatistikKarti("Hayvanlar", "Kayıtlı hasta", Ikonlar.Hayvanlar, Renkler.KartMor);
-            _kartAsi = new IstatistikKarti("Yaklaşan Aşılar", $"Önümüzdeki {YaklasanAsiGunSayisi} gün", Ikonlar.Asilar, Renkler.KartTuruncu);
+                ? new IstatistikKarti("Bu Ay", "yaptığınız muayene", Ikonlar.Muayeneler, Renkler.KartMavi)
+                : new IstatistikKarti("Müşteriler", "kayıtlı hayvan sahibi", Ikonlar.Musteriler, Renkler.KartMavi);
+            _kartHayvan = new IstatistikKarti("Hayvanlar", "kayıtlı hasta", Ikonlar.Hayvanlar, Renkler.KartMor);
+            _kartAsi = new IstatistikKarti("Aşılar", $"önümüzdeki {YaklasanAsiGunSayisi} günde", Ikonlar.Asilar, Renkler.KartTuruncu);
             _kartRandevu.Click += (_, _) => SayfayaGit("Randevular");
             _kartIkinci.Click += (_, _) => SayfayaGit(_veterinerGorunumu ? "Muayeneler" : "Musteriler");
             _kartHayvan.Click += (_, _) => SayfayaGit("Hayvanlar");
@@ -128,20 +122,14 @@ namespace VeterinerKlinigiOtomasyonu
                 _panelGenis = new KartPanel("Hızlı İşlemler", HizliIslemlerOlustur());
             }
 
-            // Grafikler
-            _grafikTurler = TurGrafigiOlustur();
-            _grafikHafta = HaftaGrafigiOlustur();
-            _panelTurler = new KartPanel("Hasta Dağılımı", _grafikTurler);
-            _panelHafta = new KartPanel(_veterinerGorunumu ? "Haftam" : "Bu Hafta", _grafikHafta);
-
             // Listeler
             _gridRandevular = GridStili.ListeOlustur(this, "Bugün için randevu bulunmuyor.");
             _gridAsilar = GridStili.ListeOlustur(this, $"Önümüzdeki {YaklasanAsiGunSayisi} günde aşısı gelen hayvan yok.");
             ((GridView)_gridRandevular.MainView).RowCellStyle += RandevuDurumRengi;
-            _panelRandevular = new KartPanel(_veterinerGorunumu ? "Bugünkü Randevularım" : "Bugünkü Randevular", _gridRandevular);
+            _panelRandevular = new KartPanel(_veterinerGorunumu ? "Bugünkü Hastalarım" : "Bugünün Programı", _gridRandevular);
             _panelAsilar = new KartPanel("Yaklaşan Aşılar", _gridAsilar);
 
-            // Yerleşim: DevExpress TablePanel ile 4 sütunlu satır/sütun düzeni.
+            // Yerleşim: DevExpress TablePanel. Üç satır içerik: kartlar, orta satır, bugünün programı.
             var tablo = new TablePanel { Dock = DockStyle.Fill };
             for (int i = 0; i < 4; i++)
                 tablo.Columns.Add(new TablePanelColumn(TablePanelEntityStyle.Relative, 1F));
@@ -149,29 +137,26 @@ namespace VeterinerKlinigiOtomasyonu
             {
                 new TablePanelRow(TablePanelEntityStyle.AutoSize, 0F),                 // selam
                 new TablePanelRow(TablePanelEntityStyle.AutoSize, 0F),                 // tarih
-                new TablePanelRow(TablePanelEntityStyle.Absolute, this.Olcekle(158)),  // kartlar
-                new TablePanelRow(TablePanelEntityStyle.Relative, 1.1F),               // grafikler
-                new TablePanelRow(TablePanelEntityStyle.Relative, 1F),                 // listeler
+                new TablePanelRow(TablePanelEntityStyle.Absolute, this.Olcekle(112)),  // kartlar
+                new TablePanelRow(TablePanelEntityStyle.Relative, 1F),                 // role göre kart + aşılar
+                new TablePanelRow(TablePanelEntityStyle.Relative, 1F),                 // bugünün programı
             });
 
-            // Grafik satırının sütun genişlikleri farklı: geniş kart solda, halka grafik dar.
-            var grafikSatiri = new TablePanel { Dock = DockStyle.Fill, Margin = Padding.Empty };
-            grafikSatiri.Columns.AddRange(new[]
+            // Orta satır: role göre kart solda (geniş), yaklaşan aşılar sağda.
+            var ortaSatir = new TablePanel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+            ortaSatir.Columns.AddRange(new[]
             {
-                new TablePanelColumn(TablePanelEntityStyle.Relative, 1.75F),
+                new TablePanelColumn(TablePanelEntityStyle.Relative, 1.2F),
                 new TablePanelColumn(TablePanelEntityStyle.Relative, 1F),
-                new TablePanelColumn(TablePanelEntityStyle.Relative, 1.25F),
             });
-            grafikSatiri.Rows.Add(new TablePanelRow(TablePanelEntityStyle.Relative, 1F));
-            grafikSatiri.Controls.AddRange(new Control[] { _panelGenis, _panelTurler, _panelHafta });
-            grafikSatiri.SetCell(_panelGenis, 0, 0);
-            grafikSatiri.SetCell(_panelTurler, 0, 1);
-            grafikSatiri.SetCell(_panelHafta, 0, 2);
+            ortaSatir.Rows.Add(new TablePanelRow(TablePanelEntityStyle.Relative, 1F));
+            ortaSatir.Controls.AddRange(new Control[] { _panelGenis, _panelAsilar });
+            ortaSatir.SetCell(_panelGenis, 0, 0);
+            ortaSatir.SetCell(_panelAsilar, 0, 1);
 
             tablo.Controls.AddRange(new Control[]
             {
-                _lblSelam, _lblTarih, _kartRandevu, _kartIkinci, _kartHayvan, _kartAsi,
-                grafikSatiri, _panelRandevular, _panelAsilar,
+                _lblSelam, _lblTarih, _kartRandevu, _kartIkinci, _kartHayvan, _kartAsi, ortaSatir, _panelRandevular,
             });
 
             tablo.SetCell(_lblSelam, 0, 0); tablo.SetColumnSpan(_lblSelam, 4);
@@ -180,9 +165,8 @@ namespace VeterinerKlinigiOtomasyonu
             tablo.SetCell(_kartIkinci, 2, 1);
             tablo.SetCell(_kartHayvan, 2, 2);
             tablo.SetCell(_kartAsi, 2, 3);
-            tablo.SetCell(grafikSatiri, 3, 0); tablo.SetColumnSpan(grafikSatiri, 4);
-            tablo.SetCell(_panelRandevular, 4, 0); tablo.SetColumnSpan(_panelRandevular, 2);
-            tablo.SetCell(_panelAsilar, 4, 2); tablo.SetColumnSpan(_panelAsilar, 2);
+            tablo.SetCell(ortaSatir, 3, 0); tablo.SetColumnSpan(ortaSatir, 4);
+            tablo.SetCell(_panelRandevular, 4, 0); tablo.SetColumnSpan(_panelRandevular, 4);
 
             Controls.Add(tablo);
         }
@@ -215,29 +199,33 @@ namespace VeterinerKlinigiOtomasyonu
 
                 if (_grafikGelir != null) GelirGrafiginiDoldur();
                 if (_siradaki != null) SiradakiHastayiGoster(bugunkuler);
-                TurGrafiginiDoldur();
-                HaftaGrafiginiDoldur();
 
                 // Grid'de sadece gerekli sütunlar görünsün diye anonim tiplere dönüştürüyoruz (LINQ Select).
                 _gridRandevular.DataSource = bugunkuler.Select(r => new
                 {
                     Saat = r.TarihSaat.ToString("HH:mm"),
-                    Hayvan = r.Hayvan.Ad,
+                    Hasta = $"{r.Hayvan.Ad} ({r.Hayvan.Tur?.Ad})",
                     Sahibi = r.Hayvan.Musteri.AdSoyad,
+                    Telefon = Metinler.Telefon(r.Hayvan.Musteri.Telefon),
                     Veteriner = r.Personel.AdSoyad,
+                    Not = r.Not ?? "",
                     Durum = Metinler.Durum(r.Durum),
                 }).ToList();
-                // Veteriner zaten kendisi; o sütuna gerek yok.
-                var veterinerSutunu = ((GridView)_gridRandevular.MainView).Columns["Veteriner"];
-                if (veterinerSutunu != null) veterinerSutunu.Visible = !_veterinerGorunumu;
+                SutunGenislikleri((GridView)_gridRandevular.MainView, ("Saat", 60), ("Hasta", 150), ("Sahibi", 140),
+                    ("Telefon", 120), ("Veteriner", 130), ("Not", 220), ("Durum", 100));
+                // Veteriner zaten kendisi ve sahibini aramaz: o sütunlar veterinerde gizli.
+                foreach (string alan in new[] { "Veteriner", "Telefon" })
+                    if (((GridView)_gridRandevular.MainView).Columns[alan] is { } sutun)
+                        sutun.Visible = !_veterinerGorunumu;
 
                 _gridAsilar.DataSource = yaklasanAsilar.Select(a => new
                 {
-                    Tarih = a.SonrakiTarih!.Value.ToString("dd.MM.yyyy"),
+                    Tarih = a.SonrakiTarih!.Value.ToString("d MMM"),
                     Hayvan = a.Hayvan.Ad,
                     Asi = a.AsiAdi,
                     Telefon = Metinler.Telefon(a.Hayvan.Musteri.Telefon),
                 }).ToList();
+                SutunGenislikleri((GridView)_gridAsilar.MainView, ("Tarih", 64), ("Hayvan", 90), ("Asi", 150), ("Telefon", 120));
 
                 // Anonim tipte "ş" kullanmadığımız için sütun başlığını elle düzeltiyoruz.
                 var asiSutunu = ((GridView)_gridAsilar.MainView).Columns["Asi"];
@@ -268,8 +256,6 @@ namespace VeterinerKlinigiOtomasyonu
                 return;
             }
             _grafikGelir?.Animate();
-            _grafikTurler.Animate();
-            _grafikHafta.Animate();
         }
 
         private void SayfayaGit(string anahtar) => (FindForm() as AnaForm)?.SayfayaGit(anahtar);
@@ -410,153 +396,16 @@ namespace VeterinerKlinigiOtomasyonu
             _panelGenis.Aciklama = $"Bu ay {buAy:c0}{degisim}";
         }
 
-        // ================= Hasta dağılımı: halka (doughnut) grafik =================
-
-        private static ChartControl TurGrafigiOlustur()
-        {
-            ChartControl grafik = GrafikStili.Olustur();
-            grafik.Legend.Visibility = DefaultBoolean.True;
-            grafik.Legend.AlignmentHorizontal = LegendAlignmentHorizontal.Center;
-            grafik.Legend.AlignmentVertical = LegendAlignmentVertical.BottomOutside;
-            grafik.Legend.Direction = LegendDirection.LeftToRight;
-
-            var seri = new Series("Türler", ViewType.Doughnut)
-            {
-                ArgumentScaleType = ScaleType.Qualitative,
-                LabelsVisibility = DefaultBoolean.False,
-                LegendTextPattern = "{A} {V}",
-                ToolTipPointPattern = "{A}: {V} hasta ({VP:p0})",
-            };
-            var gorunum = (DoughnutSeriesView)seri.View;
-            gorunum.HoleRadiusPercent = 62;
-            gorunum.ExplodedDistancePercentage = 6;
-            gorunum.Border.Visibility = DefaultBoolean.True;
-            gorunum.Border.Color = Renkler.IcerikKarti;
-            gorunum.Border.Thickness = 2;
-
-            // Ortada toplam hasta sayısı
-            gorunum.TotalLabel.Visible = true;
-            gorunum.TotalLabel.TextPattern = "{TV}\nhasta";
-            gorunum.TotalLabel.Font = new Font("Segoe UI Semibold", 13F);
-
-            // Dilimler sırayla dönerek büyür.
-            gorunum.Animation = new PieSpinGrowUpAnimation
-            {
-                Duration = GrafikStili.AnimasyonSuresi,
-                PointDelay = TimeSpan.FromMilliseconds(90),
-                EasingFunction = new CubicEasingFunction { EasingMode = EasingMode.Out },
-            };
-
-            grafik.Series.Add(seri);
-
-            // Fare bir dilimin üzerine gelince o dilim dışarı doğru kayar.
-            grafik.ObjectHotTracked += (_, e) =>
-            {
-                gorunum.ExplodedPoints.Clear();
-                if (e.HitInfo.SeriesPoint is SeriesPoint nokta)
-                    gorunum.ExplodedPoints.Add(nokta);
-            };
-            grafik.MouseLeave += (_, _) => gorunum.ExplodedPoints.Clear();
-
-            GrafikStili.EksenleriHazirla(grafik);
-            Tema.Degisti += (_, _) => gorunum.Border.Color = Renkler.IcerikKarti;
-            return grafik;
-        }
-
-        private void TurGrafiginiDoldur()
-        {
-            Series seri = _grafikTurler.Series[0];
-            seri.Points.Clear();
-            List<TurAdedi> turler = _hayvanServisi.TurDagilimi();
-            for (int i = 0; i < turler.Count; i++)
-            {
-                var nokta = new SeriesPoint(turler[i].Tur, turler[i].Adet) { Color = TurRenkleri[i % TurRenkleri.Length] };
-                seri.Points.Add(nokta);
-            }
-            _panelTurler.Aciklama = $"{turler.Count} tür";
-        }
-
-        // ================= Bu haftanın randevuları: yığılmış sütun grafik =================
-
-        private static ChartControl HaftaGrafigiOlustur()
-        {
-            ChartControl grafik = GrafikStili.Olustur();
-            grafik.Legend.Visibility = DefaultBoolean.True;
-            grafik.Legend.AlignmentHorizontal = LegendAlignmentHorizontal.Center;
-            grafik.Legend.AlignmentVertical = LegendAlignmentVertical.BottomOutside;
-            grafik.Legend.Direction = LegendDirection.LeftToRight;
-
-            // Her durum ayrı seri; sütunlar üst üste yığılır (Bekliyor + Tamamlandı + İptal).
-            foreach (RandevuDurumu durum in new[] { RandevuDurumu.Tamamlandi, RandevuDurumu.Bekliyor, RandevuDurumu.IptalEdildi })
-            {
-                var seri = new Series(Metinler.Durum(durum), ViewType.StackedBar)
-                {
-                    ArgumentScaleType = ScaleType.Qualitative,
-                    ToolTipPointPattern = "{S} · {A}: {V} randevu",
-                    Tag = durum,
-                };
-                var gorunum = (StackedBarSeriesView)seri.View;
-                gorunum.Color = Renkler.DurumRengi(durum);
-                gorunum.BarWidth = 0.55;
-                gorunum.FillStyle.FillMode = FillMode.Solid;
-                gorunum.Border.Visibility = DefaultBoolean.False;
-
-                // Sütunlar gün gün, sırayla aşağıdan yukarı büyür.
-                gorunum.Animation = new BarGrowUpAnimation
-                {
-                    Duration = GrafikStili.AnimasyonSuresi,
-                    PointDelay = TimeSpan.FromMilliseconds(70),
-                    EasingFunction = new BackEasingFunction { EasingMode = EasingMode.Out },
-                };
-                grafik.Series.Add(seri);
-            }
-
-            var diyagram = (XYDiagram)grafik.Diagram;
-            diyagram.AxisY.Label.TextPattern = "{V:0}";
-            GrafikStili.EksenleriHazirla(grafik);
-
-            // Dar grafikte bile 7 günün hepsi yazılsın (sığmayanı gizleme).
-            diyagram.AxisX.Label.ResolveOverlappingOptions.AllowHide = false;
-            diyagram.AxisX.Label.ResolveOverlappingOptions.AllowStagger = false;
-            diyagram.AxisX.QualitativeScaleOptions.AutoGrid = false;
-            diyagram.AxisX.QualitativeScaleOptions.GridSpacing = 1;
-            diyagram.AxisX.Label.Font = new Font("Segoe UI", 7.5F);
-            grafik.Legend.Font = new Font("Segoe UI", 8.5F);
-            return grafik;
-        }
-
-        private void HaftaGrafiginiDoldur()
-        {
-            // Haftanın başı: pazartesi
-            DateTime haftaBasi = DateTime.Today.AddDays(-(((int)DateTime.Today.DayOfWeek + 6) % 7));
-            List<Randevu> randevular = _randevuServisi.TarihAraligindaListele(haftaBasi, haftaBasi.AddDays(7));
-            if (_veterinerGorunumu)
-                randevular = randevular.Where(r => r.PersonelId == _benimId).ToList();
-
-            int enCok = 0;
-            foreach (Series seri in _grafikHafta.Series)
-            {
-                var durum = (RandevuDurumu)seri.Tag!;
-                seri.Points.Clear();
-                for (int gun = 0; gun < 7; gun++)
-                {
-                    DateTime tarih = haftaBasi.AddDays(gun);
-                    int adet = randevular.Count(r => r.TarihSaat.Date == tarih && r.Durum == durum);
-                    seri.Points.Add(new SeriesPoint(tarih.ToString("ddd"), adet));
-                }
-            }
-            for (int gun = 0; gun < 7; gun++)
-                enCok = Math.Max(enCok, randevular.Count(r => r.TarihSaat.Date == haftaBasi.AddDays(gun)));
-
-            // Az randevu varken eksende 0,5 gibi küsuratlar görünmesin: 1'er 1'er artsın.
-            var diyagram = (XYDiagram)_grafikHafta.Diagram;
-            diyagram.AxisY.NumericScaleOptions.AutoGrid = enCok > 6;
-            diyagram.AxisY.NumericScaleOptions.GridSpacing = 1;
-
-            _panelHafta.Aciklama = $"{randevular.Count} randevu{(_veterinerGorunumu ? "nuz" : "")}";
-        }
-
         // ================= Yardımcılar =================
+
+        /// <summary>Sütunlara oransal genişlik verir; liste genişledikçe hepsi orantılı büyür.</summary>
+        private static void SutunGenislikleri(GridView view, params (string Alan, int Genislik)[] sutunlar)
+        {
+            view.OptionsView.ColumnAutoWidth = true;
+            foreach (var (alan, genislik) in sutunlar)
+                if (view.Columns[alan] is { } sutun)
+                    sutun.Width = genislik;
+        }
 
         private static string Selamlama()
         {

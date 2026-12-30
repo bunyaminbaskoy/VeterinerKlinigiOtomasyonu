@@ -27,15 +27,10 @@ namespace VeterinerKlinigiOtomasyonu
         private readonly MusteriServisi _musteriServisi = new();
 
         // Türlere sırayla verilecek rozet renkleri.
-        private static readonly Color[] TurRenkleri =
-        {
-            Renkler.KartTurkuaz, Renkler.KartMavi, Renkler.KartMor, Renkler.KartTuruncu,
-            ColorTranslator.FromHtml("#DB2777"), ColorTranslator.FromHtml("#65A30D"),
-        };
 
         public HayvanSayfasi()
             : base("Hayvanlar", "Kliniğe kayıtlı hastaları, türlerini ve sahiplerini yönetin.", Ikonlar.Hayvanlar,
-                   "Yeni Hayvan", "Hasta listesi", "hayvan", "Henüz kayıtlı hayvan yok. \"Yeni Hayvan\" ile ekleyebilirsiniz.")
+                   "Yeni Hayvan", "hayvan", "Henüz kayıtlı hayvan yok. \"Yeni Hayvan\" ile ekleyebilirsiniz.")
         {
             // Seçili hasta için yapay zeka özeti
             AracDugmesiEkle("Yapay Zeka Özeti", Cizim.IkonuBoya(Ikonlar.YapayZeka, this.Olcekle(18), Renkler.KartMor), satir =>
@@ -56,10 +51,8 @@ namespace VeterinerKlinigiOtomasyonu
 
         protected override void SutunlariAyarla()
         {
-            GridStili.AvatarSutunu(Gorunum, nameof(HayvanSatiri.Ad), Renkler.KartMor);
-            GridStili.RozetSutunu(Gorunum, nameof(HayvanSatiri.Tur), deger => TurRengi(deger as string));
-            GridStili.RozetSutunu(Gorunum, nameof(HayvanSatiri.Cinsiyet), deger =>
-                deger as string == "Dişi" ? ColorTranslator.FromHtml("#DB2777") : Renkler.KartMavi);
+            // Sade liste: rozet ve avatar yok; hastanın adı kalın yazılır, gerisi düz metin.
+            Gorunum.Columns[nameof(HayvanSatiri.Ad)].AppearanceCell.Font = new Font("Segoe UI Semibold", 9.75F);
 
             var kilo = Gorunum.Columns[nameof(HayvanSatiri.Kilo)];
             kilo.DisplayFormat.FormatType = FormatType.Numeric;
@@ -76,14 +69,6 @@ namespace VeterinerKlinigiOtomasyonu
             Gorunum.Columns[nameof(HayvanSatiri.Sahibi)].Width = 160;
             Gorunum.Columns[nameof(HayvanSatiri.Telefon)].Width = 130;
             Gorunum.Columns[nameof(HayvanSatiri.CipNo)].Width = 150;
-        }
-
-        /// <summary>Aynı tür her zaman aynı renkte görünsün diye adın harflerinden bir sıra numarası üretir.</summary>
-        private static Color TurRengi(string? tur)
-        {
-            if (string.IsNullOrEmpty(tur)) return Color.Gray;
-            int toplam = tur.Sum(c => c);
-            return TurRenkleri[toplam % TurRenkleri.Length];
         }
 
         protected override int? YeniKayit()

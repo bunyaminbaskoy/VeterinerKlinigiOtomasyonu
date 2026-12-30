@@ -9,7 +9,7 @@ namespace VeterinerKlinigiOtomasyonu
     /// <summary>
     /// Koyu turkuaz sol menü:
     ///  - Üstte logo ve uygulama adı
-    ///  - Ortada bölüm başlıkları ve menü öğeleri (MenuButonu)
+    ///  - Ortada menü öğeleri (MenuButonu); gruplar arasında ince ayırıcı çizgi veya küçük bölüm başlığı
     ///  - Altta giriş yapan kişinin profil kartı ve yanında küçük ikon düğmeleri (şifre, çıkış)
     /// Öğeler koddan BolumEkle / OgeEkle / ProfilDugmesiEkle metotlarıyla eklenir.
     /// </summary>
@@ -59,6 +59,16 @@ namespace VeterinerKlinigiOtomasyonu
             PerformLayout();
         }
 
+        /// <summary>Menü grupları arasına ince bir ayırıcı çizgi koyar (başlıksız, sade).</summary>
+        public void AyiriciEkle()
+        {
+            _ustOgeler.Add(Ayirici);
+            PerformLayout();
+        }
+
+        private static readonly object Ayirici = new();
+        private readonly List<int> _ayiriciKonumlari = new();
+
         /// <summary>Menüye öğe ekler. "tiklaninca": öğeye tıklanınca çalışacak metot.</summary>
         public MenuButonu OgeEkle(string metin, SvgImage ikon, Action tiklaninca)
         {
@@ -98,11 +108,17 @@ namespace VeterinerKlinigiOtomasyonu
         {
             base.OnLayout(levent);
             _bolumKonumlari.Clear();
+            _ayiriciKonumlari.Clear();
 
             int y = this.Olcekle(UstAlanYuksekligi);
             foreach (object oge in _ustOgeler)
             {
-                if (oge is string bolum)
+                if (ReferenceEquals(oge, Ayirici))
+                {
+                    _ayiriciKonumlari.Add(y + this.Olcekle(10));
+                    y += this.Olcekle(21);
+                }
+                else if (oge is string bolum)
                 {
                     y += this.Olcekle(10);
                     _bolumKonumlari[bolum] = y;
@@ -158,6 +174,10 @@ namespace VeterinerKlinigiOtomasyonu
 
         private void BolumBasliklariniCiz(Graphics g)
         {
+            using (var kalem = new Pen(Renkler.MenuCizgi))
+                foreach (int y in _ayiriciKonumlari)
+                    g.DrawLine(kalem, this.Olcekle(24), y, Width - this.Olcekle(24), y);
+
             using var font = new Font("Segoe UI Semibold", 8F);
             foreach (var (baslik, y) in _bolumKonumlari)
                 TextRenderer.DrawText(g, baslik, font, new Point(this.Olcekle(28), y), Renkler.MenuSolukYazi);

@@ -6,7 +6,8 @@ namespace VeterinerKlinigiOtomasyonu
 {
     /// <summary>
     /// İçine başka kontroller (örn. liste) konulan, köşeleri yuvarlatılmış beyaz kart.
-    /// Üstünde başlık ve isteğe bağlı açıklama yazısı bulunur. Koyu temada rengi koyulaşır.
+    /// Üstünde başlık ve isteğe bağlı açıklama yazısı bulunur (başlık boşsa başlıksız, sade kart).
+    /// Koyu temada rengi koyulaşır.
     /// </summary>
     public class KartPanel : Control
     {
@@ -33,7 +34,7 @@ namespace VeterinerKlinigiOtomasyonu
             Dock = DockStyle.Fill;
 
             // Başlık için üstte boşluk bırak; içerik kalan alanı doldursun.
-            Padding = new Padding(this.Olcekle(16), this.Olcekle(56), this.Olcekle(16), this.Olcekle(16));
+            Padding = new Padding(this.Olcekle(16), this.Olcekle(string.IsNullOrEmpty(baslik) ? 14 : 56), this.Olcekle(16), this.Olcekle(16));
             icerik.Dock = DockStyle.Fill;
             Controls.Add(icerik);
 
@@ -72,6 +73,8 @@ namespace VeterinerKlinigiOtomasyonu
 
             Color yaziRengi = LookAndFeelHelper.GetSystemColor(UserLookAndFeel.Default, SystemColors.ControlText);
             Color solukRenk = LookAndFeelHelper.GetSystemColor(UserLookAndFeel.Default, SystemColors.GrayText);
+
+            if (string.IsNullOrEmpty(Baslik)) return;   // başlıksız kart
 
             using var baslikFontu = new Font("Segoe UI Semibold", 12.5F);
             using var aciklamaFontu = new Font("Segoe UI", 9F);

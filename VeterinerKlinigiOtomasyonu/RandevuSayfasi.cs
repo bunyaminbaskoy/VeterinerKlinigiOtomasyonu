@@ -16,11 +16,16 @@ namespace VeterinerKlinigiOtomasyonu
     /// (Baslangic -> Start, Konu -> Subject ...).
     /// </summary>
     public record TakvimOgesi(int Id, DateTime Baslangic, DateTime Bitis, string Konu,
-                              string Veteriner, string? Aciklama, int DurumNo);
+                              string Veteriner, string? Aciklama, int DurumNo, int PersonelId);
+
+    /// <summary>Takvimdeki bir "kaynak" (sütun): günlük görünümde her veteriner ayrı sütundur.</summary>
+    public record TakvimKaynagi(int Id, string Ad);
 
     /// <summary>
     /// Randevular sayfası: solda küçük takvim ve seçili randevunun bilgileri,
     /// sağda gün / hafta / ay görünümlü büyük takvim.
+    /// Sayfa günlük görünümle açılır; günlük görünümde her veteriner ayrı bir sütundur
+    /// (kim, hangi saatte, hangi hastaya bakıyor tek bakışta görünür).
     /// </summary>
     [DesignerCategory("Code")]
     public class RandevuSayfasi : BaseSayfa
@@ -148,7 +153,7 @@ namespace VeterinerKlinigiOtomasyonu
             Controls.Add(tablo);
             Controls.Add(baslik);
 
-            _btnHafta.Checked = true;
+            _btnGun.Checked = true;
         }
 
         /// <summary>Takvimin görünüm ayarları, renkleri ve olayları.</summary>
@@ -163,6 +168,18 @@ namespace VeterinerKlinigiOtomasyonu
             eslesme.Location = nameof(TakvimOgesi.Veteriner);
             eslesme.Description = nameof(TakvimOgesi.Aciklama);
             eslesme.Label = nameof(TakvimOgesi.DurumNo);
+            eslesme.ResourceId = nameof(TakvimOgesi.PersonelId);
+
+            // Kaynaklar = veterinerler. Günlük görünüm veterinere göre sütunlara ayrılır.
+            _depo.Resources.Mappings.Id = nameof(TakvimKaynagi.Id);
+            _depo.Resources.Mappings.Caption = nameof(TakvimKaynagi.Ad);
+            _takvim.DayView.GroupType = SchedulerGroupType.Resource;
+            _takvim.FullWeekView.GroupType = SchedulerGroupType.None;
+            _takvim.MonthView.GroupType = SchedulerGroupType.None;
+            _takvim.DayView.ShowDayHeaders = false;                                   // tarih zaten üstte yazıyor
+            _takvim.ResourceNavigator.Visibility = ResourceNavigatorVisibility.Never;  // iki-üç veteriner hep sığar
+            KaynakRenkleriniAyarla();
+            Tema.Degisti += (_, _) => KaynakRenkleriniAyarla();
 
             // Etiketler = randevu durumları. Numara, RandevuDurumu enum değeriyle aynı.
             _depo.Appointments.Labels.Clear();
@@ -208,7 +225,7 @@ namespace VeterinerKlinigiOtomasyonu
             _takvim.MonthView.AppointmentDisplayOptions.EndTimeVisibility = AppointmentTimeVisibility.Never;
 
             _takvim.Start = DateTime.Today;
-            _takvim.ActiveViewType = SchedulerViewType.FullWeek;
+            _takvim.ActiveViewType = SchedulerViewType.Day;   // sade başlangıç: bugünün programı
 
             _takvim.SelectionChanged += (_, _) => SecimDegisti();
             _takvim.VisibleIntervalChanged += (_, _) => AraligiGuncelle();
@@ -216,6 +233,14 @@ namespace VeterinerKlinigiOtomasyonu
             _takvim.DoubleClick += (_, _) => CiftTiklama();
             _takvim.PopupMenuShowing += SagTikMenusu;
             _takvim.InitAppointmentDisplayText += RandevuYazisi;
+        }
+
+        /// <summary>Veteriner sütun başlıkları renkli değil, temaya uygun sakin tek renk olsun.</summary>
+        private void KaynakRenkleriniAyarla()
+        {
+            var sema = new SchedulerColorSchema(Tema.KoyuMu ? Color.FromArgb(52, 60, 60) : Color.FromArgb(230, 242, 240));
+            _takvim.ResourceColorSchemas.Clear();
+            _takvim.ResourceColorSchemas.Add(sema);
         }
 
         /// <summary>
@@ -228,8 +253,9 @@ namespace VeterinerKlinigiOtomasyonu
 
             if (_takvim.ActiveViewType == SchedulerViewType.Day)
             {
+                // Veteriner zaten sütun başlığında yazıyor; kutuda hasta, sahibi ve not.
                 e.Text = $"{r.Hayvan.Ad} ({r.Hayvan.Tur.Ad}) · {r.Hayvan.Musteri.AdSoyad}";
-                e.Description = $"Veteriner: {r.Personel.AdSoyad}" + (r.Not != null ? $"  ·  {r.Not}" : "");
+                e.Description = r.Not ?? "";
             }
             else
             {
@@ -257,7 +283,14 @@ namespace VeterinerKlinigiOtomasyonu
                     $"{r.Hayvan.Ad} ({r.Hayvan.Tur.Ad}) · {r.Hayvan.Musteri.AdSoyad}",
                     r.Personel.AdSoyad,
                     r.Not,
-                    (int)r.Durum)).ToList();
+                    (int)r.Durum,
+                    r.PersonelId)).ToList();
+
+                // Sütunlar: veterinerler ("Sadece benim" açıksa yalnızca kendisi).
+                _depo.Resources.DataSource = _personelServisi.VeterinerleriListele()
+                    .Where(p => !SadeceBenim || p.Id == benimId)
+                    .Select(p => new TakvimKaynagi(p.Id, p.AdSoyad))
+                    .ToList();
             }
             catch (Exception ex)
             {

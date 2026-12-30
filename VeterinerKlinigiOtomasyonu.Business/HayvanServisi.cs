@@ -52,7 +52,7 @@ namespace VeterinerKlinigiOtomasyonu.Business
                 .ToList();
         }
 
-        /// <summary>Türlere göre hasta sayıları, en kalabalık tür başta (ana sayfadaki halka grafik için).</summary>
+        /// <summary>Türlere göre hasta sayıları, en kalabalık tür başta (klinik asistanının istatistik aracı için).</summary>
         public List<TurAdedi> TurDagilimi()
         {
             using var context = ContextOlustur();

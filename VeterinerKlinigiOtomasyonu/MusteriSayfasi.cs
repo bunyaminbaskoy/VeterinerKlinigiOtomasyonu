@@ -26,7 +26,7 @@ namespace VeterinerKlinigiOtomasyonu
 
         public MusteriSayfasi()
             : base("Müşteriler", "Hayvan sahiplerini kaydedin, arayın ve bilgilerini güncelleyin.", Ikonlar.Musteriler,
-                   "Yeni Müşteri", "Müşteri listesi", "müşteri", "Henüz kayıtlı müşteri yok. \"Yeni Müşteri\" ile ekleyebilirsiniz.")
+                   "Yeni Müşteri", "müşteri", "Henüz kayıtlı müşteri yok. \"Yeni Müşteri\" ile ekleyebilirsiniz.")
         {
         }
 
@@ -41,8 +41,6 @@ namespace VeterinerKlinigiOtomasyonu
         protected override void SutunlariAyarla()
         {
             GridStili.AvatarSutunu(Gorunum, nameof(MusteriSatiri.AdSoyad), Renkler.Marka);
-            GridStili.RozetSutunu(Gorunum, nameof(MusteriSatiri.HayvanSayisi),
-                deger => deger is int sayi && sayi > 0 ? Renkler.KartMor : Color.Gray);
 
             var hayvan = Gorunum.Columns[nameof(MusteriSatiri.HayvanSayisi)];
             hayvan.AppearanceCell.TextOptions.HAlignment = HorzAlignment.Center;
