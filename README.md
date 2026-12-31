@@ -14,6 +14,8 @@ Uygulama, veterinere yardım eden bir **yapay zeka asistanı** (Google Gemini) d
 
 > Nesne Yönelimli Programlama dersi dönem projesidir. C#, WinForms, DevExpress ve SQL Server ile katmanlı mimaride geliştirilmiştir.
 
+📄 **Proje raporu:** [PDF](docs/rapor/VeterinerKlinigiOtomasyonu_Proje_Raporu.pdf) · [Word](docs/rapor/VeterinerKlinigiOtomasyonu_Proje_Raporu.docx)
+
 ![Ana Sayfa](docs/ekranlar/ana-sayfa.png)
 
 ---
